@@ -42,13 +42,17 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}))
   if (typeof body?.test === 'string') {
     const email = body.test.trim().toLowerCase()
-    let userId = ''
+    let userId = '', seen = 0, problem = ''
     for (let page = 1; page <= 20 && !userId; page++) {
-      const { data } = await db.auth.admin.listUsers({ page, perPage: 1000 })
-      userId = data?.users.find((u) => u.email?.toLowerCase() === email)?.id ?? ''
-      if (!data || data.users.length < 1000) break
+      const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 })
+      if (error) { problem = error.message; break }
+      seen += data.users.length
+      userId = data.users.find((u) => u.email?.toLowerCase() === email)?.id ?? ''
+      if (data.users.length < 1000) break
     }
-    if (!userId) return Response.json({ error: 'No account with that email' }, { status: 404 })
+    // Names only (never values) of the built-in settings, to spot a missing admin key.
+    const keys = Object.keys(Deno.env.toObject()).filter((k) => k.startsWith('SUPABASE')).sort()
+    if (!userId) return Response.json({ error: 'No account with that email', accountsSeen: seen, phonesWithReminders: (subs ?? []).length, problem, keys }, { status: 404 })
     const fresh = (subs ?? []).filter((s) => s.user_id === userId)
     const results = await Promise.all(fresh.map((s) => webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify({
       title: s.lang === 'pl' ? 'Przypomnienia działają!' : 'Reminders are working!', body: s.lang === 'pl' ? 'Tak będą wyglądać Twoje przypomnienia.' : 'This is what your reminders will look like.', url: '/', tag: 'test',
