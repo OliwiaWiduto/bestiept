@@ -35,8 +35,18 @@ Deno.serve(async (req) => {
   if (!env('CRON_SECRET') || req.headers.get('x-cron-secret')?.trim() !== env('CRON_SECRET')) return new Response(env('CRON_SECRET') ? 'no' : 'Missing secret: CRON_SECRET', { status: 401 })
   const problem = await setup()
   if (problem) { console.error(problem); return new Response(problem, { status: 500 }) }
-  const { data: subs, error } = await db.from('push_subscriptions').select('endpoint, user_id, keys, tz, lang')
+  const { data: subs, error } = await db.from('push_subscriptions').select('endpoint, user_id, keys, tz, lang, updated_at')
   if (error) return new Response(error.message, { status: 500 })
+
+  // Test: { "test": true } sends a hello to phones that turned reminders on in the last 15 minutes.
+  const body = await req.json().catch(() => ({}))
+  if (body?.test) {
+    const fresh = (subs ?? []).filter((s) => Date.parse(s.updated_at) > Date.now() - 15 * 60_000)
+    const results = await Promise.all(fresh.map((s) => webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify({
+      title: s.lang === 'pl' ? 'Przypomnienia działają!' : 'Reminders are working!', body: s.lang === 'pl' ? 'Tak będą wyglądać Twoje przypomnienia.' : 'This is what your reminders will look like.', url: '/', tag: 'test',
+    })).then(() => 'sent', (e: { statusCode?: number; message?: string }) => `failed ${e.statusCode ?? ''} ${e.message ?? ''}`)))
+    return Response.json({ phones: fresh.length, results })
+  }
   const people = [...new Set((subs as Sub[]).map((s) => s.user_id))]
   if (!people.length) return Response.json({ sent: 0 })
 
