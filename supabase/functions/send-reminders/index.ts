@@ -38,10 +38,18 @@ Deno.serve(async (req) => {
   const { data: subs, error } = await db.from('push_subscriptions').select('endpoint, user_id, keys, tz, lang, updated_at')
   if (error) return new Response(error.message, { status: 500 })
 
-  // Test: { "test": true } sends a hello to phones that turned reminders on in the last 15 minutes.
+  // Test: { "test": "you@example.com" } sends a hello to that account's phones only.
   const body = await req.json().catch(() => ({}))
-  if (body?.test) {
-    const fresh = (subs ?? []).filter((s) => Date.parse(s.updated_at) > Date.now() - 15 * 60_000)
+  if (typeof body?.test === 'string') {
+    const email = body.test.trim().toLowerCase()
+    let userId = ''
+    for (let page = 1; page <= 20 && !userId; page++) {
+      const { data } = await db.auth.admin.listUsers({ page, perPage: 1000 })
+      userId = data?.users.find((u) => u.email?.toLowerCase() === email)?.id ?? ''
+      if (!data || data.users.length < 1000) break
+    }
+    if (!userId) return Response.json({ error: 'No account with that email' }, { status: 404 })
+    const fresh = (subs ?? []).filter((s) => s.user_id === userId)
     const results = await Promise.all(fresh.map((s) => webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify({
       title: s.lang === 'pl' ? 'Przypomnienia działają!' : 'Reminders are working!', body: s.lang === 'pl' ? 'Tak będą wyglądać Twoje przypomnienia.' : 'This is what your reminders will look like.', url: '/', tag: 'test',
     })).then(() => 'sent', (e: { statusCode?: number; message?: string }) => `failed ${e.statusCode ?? ''} ${e.message ?? ''}`)))
