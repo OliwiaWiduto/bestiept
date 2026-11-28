@@ -1,12 +1,21 @@
 // Sends whatever reminders are due. Called every half hour by the schedule in supabase/push.sql (not by the app).
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are built in.
+// Everything that can go wrong at setup is loaded inside the request, so a mistake is reported back instead of crashing.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import webpush from 'npm:web-push@3.6.7'
-import { due, monday, usualSlot, type Kind, type Person } from './rules.ts'
+import type { Kind, Person } from './rules.ts'
 
-const env = (k: string) => Deno.env.get(k) ?? ''
+const env = (k: string) => (Deno.env.get(k) ?? '').trim()
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
-webpush.setVapidDetails('mailto:hello@bestiept.app', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'))
+// deno-lint-ignore no-explicit-any
+let webpush: any, due: typeof import('./rules.ts').due, monday: typeof import('./rules.ts').monday, usualSlot: typeof import('./rules.ts').usualSlot
+async function setup(): Promise<string | null> {
+  const missing = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'CRON_SECRET'].filter((k) => !env(k))
+  if (missing.length) return `Missing secret(s): ${missing.join(', ')}`
+  try { ({ due, monday, usualSlot } = await import('./rules.ts')) } catch (e) { return `Couldn't load rules.ts (is the second file named exactly rules.ts?): ${(e as Error).message}` }
+  try { webpush = (await import('npm:web-push@3.6.7')).default } catch (e) { return `Couldn't load web-push: ${(e as Error).message}` }
+  try { webpush.setVapidDetails('mailto:hello@bestiept.app', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY')) } catch (e) { return `VAPID keys look wrong (check for spaces or a swapped public/private key): ${(e as Error).message}` }
+  return null
+}
 
 type Sub = { endpoint: string; user_id: string; keys: { p256dh: string; auth: string }; tz: string; lang: string }
 
@@ -23,7 +32,9 @@ function localNow(tz: string, now = new Date()) {
 const addDays = (k: string, n: number) => { const d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 
 Deno.serve(async (req) => {
-  if (!env('CRON_SECRET') || req.headers.get('x-cron-secret') !== env('CRON_SECRET')) return new Response('no', { status: 401 })
+  if (!env('CRON_SECRET') || req.headers.get('x-cron-secret')?.trim() !== env('CRON_SECRET')) return new Response(env('CRON_SECRET') ? 'no' : 'Missing secret: CRON_SECRET', { status: 401 })
+  const problem = await setup()
+  if (problem) { console.error(problem); return new Response(problem, { status: 500 }) }
   const { data: subs, error } = await db.from('push_subscriptions').select('endpoint, user_id, keys, tz, lang')
   if (error) return new Response(error.message, { status: 500 })
   const people = [...new Set((subs as Sub[]).map((s) => s.user_id))]
