@@ -1,3 +1,4 @@
+import { VoiceRecipe, spokenRecipeText } from '../components/VoiceRecipe'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../store'
@@ -43,6 +44,7 @@ export default function RecipeEdit() {
   const [stepText, setStepText] = useState('')
   const [equipText, setEquipText] = useState('')
   const [open, setOpen] = useState<Open>(null)
+  const [voice, setVoice] = useState(false)
   const [calc, setCalc] = useState<'busy' | { found: number; of: number; estimated: number } | null>(null)
   // The ingredients the nutrition was last worked out from. When they change, it's worked out again.
   const ingKey = (list: Ingredient[]) => JSON.stringify(list.filter((i) => i.name.trim()).map((i) => [i.name.trim().toLowerCase(), i.amount, i.unit]))
@@ -53,13 +55,13 @@ export default function RecipeEdit() {
   const [shots, setShots] = useState<string[]>([])
   const addShot = (img: string) => setShots((s) => (s.length < MAX_SHOTS ? [...s, img] : s))
 
-  const runImport = async (input: { url?: string; images?: string[] }) => {
+  const runImport = async (input: { url?: string; images?: string[]; text?: string }, serves?: number): Promise<boolean> => {
     setImporting(true)
     const { data, error } = await importRecipe(input, t.lang)
     setImporting(false)
-    if (!data) { toast(t(`ai_${error ?? 'failed'}`)); return }
+    if (!data) { toast(t(`ai_${error ?? 'failed'}`)); return false }
     const r = data.recipe
-    setTitle(r.title); setCategory(r.category); setServings(r.servings || 2); setMinutes(r.minutes ? String(r.minutes) : '')
+    setTitle(r.title); setCategory(r.category); setServings(serves || r.servings || 2); setMinutes(r.minutes ? String(r.minutes) : '')
     setSource(r.source ?? ''); if (r.photo) setPhoto(r.photo)
     const imported = r.ingredients.map(parseIngredient)
     basis.current = ingKey(imported)
@@ -68,6 +70,7 @@ export default function RecipeEdit() {
     setLink(''); setShots([]); setTyped(false)
     setStage('review')
     window.scrollTo(0, 0)
+    return true
   }
 
   const toForm = () => {
@@ -287,7 +290,9 @@ export default function RecipeEdit() {
           </section>
         )}
         <div className="row" style={{ gap: 12 }}><hr style={{ flex: 1, border: 'none', borderTop: '1px solid var(--line)' }} /><span className="caption">{t('orWord')}</span><hr style={{ flex: 1, border: 'none', borderTop: '1px solid var(--line)' }} /></div>
+        <button className="btn ghost block" disabled={importing} onClick={() => setVoice(true)}><Icon name="mic" size={18} />{t('sayItOut')}</button>
         <button className="btn ghost block" disabled={importing} onClick={toForm}><Icon name="edit" size={18} />{t('typeItIn')}</button>
+        {voice && <VoiceRecipe onClose={() => setVoice(false)} onDone={async (a) => { const ok = await runImport({ text: spokenRecipeText(a, t.lang) }, a.serves); if (ok) setVoice(false); return ok }} />}
         {importing && <span className="small muted" role="status" style={{ textAlign: 'center' }}>{t('importing')}</span>}
       </main>
     )

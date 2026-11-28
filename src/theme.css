@@ -361,3 +361,11 @@ input[type=number] { -moz-appearance: textfield; }
 .cup-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 88px; border-radius: 0 0 var(--radius-lg) var(--radius-lg); pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--surface-raised) 70%); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; }
 .cup-fade span { font-size: 14px; font-weight: 600; color: var(--green); }
+/* Say a recipe out loud */
+.vr-dots { display: flex; gap: 6px; }
+.vr-dots span { width: 24px; height: 4px; border-radius: 999px; background: var(--green-edge); }
+.vr-dots span.on { background: var(--lime); }
+.voice-text.vr-long { font-size: 20px; line-height: 28px; font-weight: 600; }
+.vr-serves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.vr-serves button { height: 64px; border-radius: 18px; border: 2px solid var(--green-edge); background: var(--green-deep); color: var(--on-green); font-family: var(--font-display); font-size: 24px; font-weight: 800; }
+.vr-serves button.on { background: var(--lime); border-color: var(--lime); color: var(--ink); }
