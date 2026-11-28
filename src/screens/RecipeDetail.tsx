@@ -148,7 +148,7 @@ export default function RecipeDetail() {
         <button className="btn primary" style={{ flex: 1.4 }} disabled={r.steps.length === 0} onClick={() => nav(`/cook/${lib ? copy()?.id ?? r.id : r.id}?s=${servings}`)}>{t('startCooking')}</button>
       </div>
       <MoveSheet item={moving ? planned ?? null : null} onClose={() => setMoving(false)} onMove={(date, meal) => { if (planned) updatePlan(planned.id, { date, meal }); setMoving(false); toast(t('moved')) }} />
-      <AddToPlanSheet recipe={planRecipe ?? r} open={planOpen} onClose={() => setPlanOpen(false)} />
+      <AddToPlanSheet recipe={planRecipe ?? r} open={planOpen} onClose={() => setPlanOpen(false)} onAdded={(d) => nav(`/plan?day=${d}`)} />
     </main>
   )
 }

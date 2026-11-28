@@ -6,7 +6,7 @@ import { addDays, fmt, today, weekDays, weekStart } from '../lib/dates'
 import { Sheet, Stepper, toast } from './ui'
 
 /** Pick a day, meal and servings; offers to put spare servings on another day as leftovers. */
-export default function AddToPlanSheet({ recipe, open, onClose, initialDate, initialMeal }: { recipe: Recipe | null; open: boolean; onClose: () => void; initialDate?: string; initialMeal?: Meal }) {
+export default function AddToPlanSheet({ recipe, open, onClose, initialDate, initialMeal, onAdded }: { recipe: Recipe | null; open: boolean; onClose: () => void; initialDate?: string; initialMeal?: Meal; onAdded?: (date: string) => void }) {
   const t = useT()
   const addPlan = useStore((s) => s.addPlan)
   const [date, setDate] = useState(initialDate ?? today())
@@ -47,7 +47,7 @@ export default function AddToPlanSheet({ recipe, open, onClose, initialDate, ini
           <button className="btn primary block" onClick={() => {
             const id = addPlan({ date, meal, recipeId: recipe.id, servings })
             setLastId(id)
-            if (extra >= 1) { setStage('leftovers'); setLeftoverDays([addDays(date, 1)]) } else { toast(t('addedToPlan')); onClose() }
+            if (extra >= 1) { setStage('leftovers'); setLeftoverDays([addDays(date, 1)]) } else { toast(t('addedToPlan')); onClose(); onAdded?.(date) }
           }}>{t('addToPlan')}</button>
         </>
       )}
@@ -74,10 +74,10 @@ export default function AddToPlanSheet({ recipe, open, onClose, initialDate, ini
             <span className="small muted" aria-live="polite" style={{ whiteSpace: 'nowrap' }}>{t('leftoversLeft', { n: leftoverDays.length, t: extra })}</span>
           </div>
           <div className="row">
-            <button className="btn secondary grow" onClick={() => { toast(t('addedToPlan')); onClose() }}>{t('notNow')}</button>
+            <button className="btn secondary grow" onClick={() => { toast(t('addedToPlan')); onClose(); onAdded?.(date) }}>{t('notNow')}</button>
             <button className="btn primary grow" disabled={!leftoverDays.length || !lastId} onClick={() => {
               leftoverDays.forEach((d) => addPlan({ date: d, meal: leftoverMeal, recipeId: recipe.id, servings: people, leftoverOf: lastId! }))
-              toast(t('addedToPlan')); onClose()
+              toast(t('addedToPlan')); onClose(); onAdded?.(date)
             }}>{t('addLeftovers')}</button>
           </div>
         </>

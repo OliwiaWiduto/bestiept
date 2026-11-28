@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
 import { useRecipes } from '../lib/recipeLang'
 import { useUI } from '../ui-state'
@@ -41,6 +41,17 @@ export default function Plan() {
     if (d < from) setFrom(d)
     requestAnimationFrame(() => document.getElementById(`day-${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
+  // Just planned something from a recipe: open on that day's week and scroll to it.
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    const d = params.get('day')
+    if (!d) return
+    setPlanWeek(weekStart(d))
+    jump(d)
+    setTimeout(() => document.getElementById(`day-${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250)
+    setParams({}, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const thisWeek = weekStart(today())
   const days = weekDays(planWeek)
