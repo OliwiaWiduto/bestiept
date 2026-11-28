@@ -112,3 +112,7 @@ export function missingSamples(have: { title: string }[], lang: Lang): Recipe[] 
   const all = sampleRecipes(lang)
   return all.filter((_, i) => !titles.has(EN[i]?.title.toLowerCase() ?? '') && !titles.has(PL[i]?.title.toLowerCase() ?? ''))
 }
+
+/** One of the starter recipes everyone gets (in either language). */
+const SAMPLE_TITLES = new Set([...EN, ...PL].map((x) => x.title.toLowerCase()))
+export const isSampleTitle = (title: string) => SAMPLE_TITLES.has(title.trim().toLowerCase())

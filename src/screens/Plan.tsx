@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
-import { useRecipes } from '../lib/recipeLang'
+import { useRecipes, withoutFriendsPicks } from '../lib/recipeLang'
 import { useUI } from '../ui-state'
 import { useT } from '../i18n'
 import type { Meal, Recipe } from '../types'
@@ -178,7 +178,7 @@ function RecipePicker({ open, meal, days, onClose, onPick }: { open: boolean; me
   if (open && openFor !== meal) { setOpenFor(meal); setCat(meal && recipes.some((r) => r.category === meal) ? meal : 'all'); setQ('') }
   const query = q.trim().toLowerCase()
   const matches = (r: Recipe) => (cat === 'all' || r.category === cat) && (!query || r.title.toLowerCase().includes(query) || r.ingredients.some((i) => i.name.toLowerCase().includes(query)))
-  const { recent, rest } = rankRecipes(recipes.filter(matches), plan, days)
+  const { recent, rest } = rankRecipes(withoutFriendsPicks(recipes).filter(matches), plan, days)
   // Bestie picks come first (the ones she hasn't got a copy of yet), highest protein first.
   const own = useStore((s) => s.recipes)
   const lang = useStore((s) => s.lang)

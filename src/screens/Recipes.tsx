@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
-import { useRecipes } from '../lib/recipeLang'
+import { useRecipes, withoutFriendsPicks } from '../lib/recipeLang'
 import { useT } from '../i18n'
 import { MEALS, type Meal, type Recipe } from '../types'
 import { usePhoto } from '../lib/sync'
@@ -39,7 +39,7 @@ export default function Recipes() {
   const picks = useMemo(() => LIBRARY.map((l) => libRecipe(l, lang)), [lang])
   const list = useMemo(() => {
     const query = q.trim().toLowerCase()
-    return (filter === 'picks' ? picks : recipes)
+    return (filter === 'picks' ? picks : withoutFriendsPicks(recipes))
       .filter((r) => filter === 'all' || filter === 'picks' || (filter === 'fav' ? r.favourite : filter === 'protein' ? highProtein(r) : r.category === filter))
       .filter((r) => !query || r.title.toLowerCase().includes(query) || r.ingredients.some((i) => i.name.toLowerCase().includes(query)))
       .sort((a, b) => filter === 'picks' ? 0 : b.createdAt - a.createdAt)

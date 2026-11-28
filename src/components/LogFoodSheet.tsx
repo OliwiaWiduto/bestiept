@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store'
-import { useRecipes } from '../lib/recipeLang'
+import { useRecipes, withoutFriendsPicks } from '../lib/recipeLang'
 import { defaultMeal, useUI } from '../ui-state'
 import { useT } from '../i18n'
 import { MEALS, type FoodItem, type LogEntry, type Macros, type Meal } from '../types'
@@ -61,7 +61,7 @@ export default function LogFoodSheet() {
   }, [logOpen, logMeal])
 
   const foods = useFoodSearch(mode === 'menu' || mode === 'search' ? query : '', t.lang)
-  const recipeList = useMemo(() => recipes.filter((r) => !query || r.title.toLowerCase().includes(query.toLowerCase())), [recipes, query])
+  const recipeList = useMemo(() => withoutFriendsPicks(recipes).filter((r) => !query || r.title.toLowerCase().includes(query.toLowerCase())), [recipes, query])
 
   const mealChips = (
     <div className="chips" role="group" aria-label={t('whichMeal')}>
