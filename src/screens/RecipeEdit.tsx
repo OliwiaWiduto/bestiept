@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../store'
 import { useT } from '../i18n'
@@ -44,6 +44,9 @@ export default function RecipeEdit() {
   const [equipText, setEquipText] = useState('')
   const [open, setOpen] = useState<Open>(null)
   const [calc, setCalc] = useState<'busy' | { found: number; of: number; estimated: number } | null>(null)
+  // The ingredients the nutrition was last worked out from. When they change, it's worked out again.
+  const ingKey = (list: Ingredient[]) => JSON.stringify(list.filter((i) => i.name.trim()).map((i) => [i.name.trim().toLowerCase(), i.amount, i.unit]))
+  const basis = useRef(existing ? ingKey(existing.ingredients) : '')
   const photoUrl = usePhoto(photo)
   const [link, setLink] = useState('')
   const [importing, setImporting] = useState(false)
@@ -58,7 +61,9 @@ export default function RecipeEdit() {
     const r = data.recipe
     setTitle(r.title); setCategory(r.category); setServings(r.servings || 2); setMinutes(r.minutes ? String(r.minutes) : '')
     setSource(r.source ?? ''); if (r.photo) setPhoto(r.photo)
-    setIngs(r.ingredients.map(parseIngredient)); setSteps(r.steps); setEquip(r.equipment)
+    const imported = r.ingredients.map(parseIngredient)
+    basis.current = ingKey(imported)
+    setIngs(imported); setSteps(r.steps); setEquip(r.equipment)
     setNutrition({ kcal: Math.round(r.nutrition.kcal), protein: Math.round(r.nutrition.protein), carbs: Math.round(r.nutrition.carbs), fat: Math.round(r.nutrition.fat), fibre: Math.round(r.nutrition.fibre), sugar: Math.round(r.nutrition.sugar) })
     setLink(''); setShots([]); setTyped(false)
     setStage('review')
@@ -70,6 +75,7 @@ export default function RecipeEdit() {
     setTyped(true); setStage('form'); window.scrollTo(0, 0)
   }
   const workOut = async (list: Ingredient[], serves: number) => {
+    basis.current = ingKey(list)
     setCalc('busy')
     const { per, found, estimated } = await recipeNutrition(list, serves, t.lang)
     setNutrition(per)
@@ -81,7 +87,22 @@ export default function RecipeEdit() {
     setIngs(parsed); setSteps(lines(stepText)); setEquip(equipText.split(',').map((s) => s.trim()).filter(Boolean))
     setStage('review')
     window.scrollTo(0, 0)
-    if (!nutrition.kcal && parsed.length) workOut(parsed, servings)
+  }
+  // Changed an amount, added or removed an ingredient: work the nutrition out again (once she's on the review screen).
+  useEffect(() => {
+    if (stage !== 'review' || calc === 'busy') return
+    const k = ingKey(ings)
+    if (k === basis.current || !ings.some((i) => i.name.trim())) return
+    workOut(ings, servings)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ings, stage])
+  // Nutrition is per serving: more servings from the same ingredients means less in each.
+  const changeServings = (n: number) => {
+    if (n > 0 && servings > 0 && nutrition.kcal) {
+      const f = servings / n
+      setNutrition(Object.fromEntries(Object.entries(nutrition).map(([k, v]) => [k, Math.round((v as number) * f * 10) / 10])) as unknown as Macros)
+    }
+    setServings(n)
   }
   const save = () => {
     if (!title.trim()) { toast(t('titleNeeded')); return }
@@ -211,7 +232,7 @@ export default function RecipeEdit() {
           <div className="stack"><span className="label">{t('category')}</span>
             <div className="chips">{MEALS.map((m) => <button key={m} className="chip" aria-pressed={category === m} onClick={() => setCategory(m)}>{t(m)}</button>)}</div>
           </div>
-          <div className="between"><span className="label">{t('servings')}</span><Stepper value={servings} onChange={setServings} label={t('servings')} /></div>
+          <div className="between"><span className="label">{t('servings')}</span><Stepper value={servings} onChange={changeServings} label={t('servings')} /></div>
           <label className="field"><span>{t('cookTime')}</span><input className="input" type="text" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
           <label className="field"><span>{t('source')}</span><input className="input" placeholder={t('sourcePh')} value={source} onChange={(e) => setSource(e.target.value)} /></label>
           <button className="btn primary block" onClick={() => setOpen(null)}>{t('done')}</button>
@@ -283,7 +304,7 @@ export default function RecipeEdit() {
       <div className="stack"><span className="label">{t('category')}</span>
         <div className="chips">{MEALS.map((m) => <button key={m} className="chip" aria-pressed={category === m} onClick={() => setCategory(m)}>{t(m)}</button>)}</div>
       </div>
-      <div className="between"><span className="label">{t('servings')}</span><Stepper value={servings} onChange={setServings} label={t('servings')} /></div>
+      <div className="between"><span className="label">{t('servings')}</span><Stepper value={servings} onChange={changeServings} label={t('servings')} /></div>
       <label className="field"><span>{t('cookTime')}</span><input className="input" type="text" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
       <label className="field"><span>{t('source')}</span><input className="input" placeholder={t('sourcePh')} value={source} onChange={(e) => setSource(e.target.value)} /></label>
       <label className="field"><span>{t('ingredientsLines')}</span><textarea className="input" rows={6} placeholder={t('ingredientsPh')} value={ingText} onChange={(e) => setIngText(e.target.value)} /></label>
