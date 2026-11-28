@@ -104,6 +104,11 @@ export function VoiceRecipe({ onClose, onDone }: { onClose: () => void; onDone: 
   }, [onClose])
 
   const shown = value + (live ? (value ? (kind === 'ingredients' ? '\n' : ' ') : '') + live : '')
+  // Keep the newest words in view as she talks (long ingredient lists would hide behind the button).
+  useEffect(() => {
+    const el = box.current
+    if (el && listening) { el.scrollTop = el.scrollHeight; el.scrollIntoView({ block: 'nearest' }) }
+  }, [shown, listening])
   const ready = kind === 'serves' ? answers.serves > 0 : kind === 'method' ? true : shown.trim() !== ''
   const last = step === STEPS.length - 1
   const next = async () => {

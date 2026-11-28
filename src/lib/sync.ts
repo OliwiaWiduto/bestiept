@@ -158,13 +158,19 @@ export async function syncNow(uid: string): Promise<void> {
 
 async function photoForCloud(uid: string, kind: string, id: string, photo: string | undefined, photos: Record<string, string>): Promise<string | undefined> {
   if (!photo?.startsWith('data:')) return photo
-  const path = `${uid}/${kind}-${id}.jpg`
+  // Each version of a photo gets its own file name, so a new photo shows straight away
+  // (the same name would keep showing the old picture from the cache until the app restarts).
+  const key = `${uid}/${kind}-${id}`
   const ph = hash(photo)
-  if (photos[path] !== ph) {
+  const path = `${key}-${ph}.jpg`
+  if (photos[key] !== ph) {
     const blob = await (await fetch(photo)).blob()
     const { error } = await supabase.storage.from('photos').upload(path, blob, { upsert: true, contentType: 'image/jpeg' })
     if (error) throw error
-    photos[path] = ph
+    const old = photos[key]
+    const stale = [`${key}.jpg`, ...(old ? [`${key}-${old}.jpg`] : [])].filter((x) => x !== path)
+    supabase.storage.from('photos').remove(stale).catch(() => { /* tidy-up only */ })
+    photos[key] = ph
   }
   return `sb:${path}`
 }
