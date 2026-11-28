@@ -54,9 +54,35 @@ Deno.serve(async (req) => {
     const keys = Object.keys(Deno.env.toObject()).filter((k) => k.startsWith('SUPABASE')).sort()
     if (!userId) return Response.json({ error: 'No account with that email', accountsSeen: seen, phonesWithReminders: (subs ?? []).length, problem, keys }, { status: 404 })
     const fresh = (subs ?? []).filter((s) => s.user_id === userId)
-    const results = await Promise.all(fresh.map((s) => webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify({
-      title: s.lang === 'pl' ? 'Przypomnienia działają!' : 'Reminders are working!', body: s.lang === 'pl' ? 'Tak będą wyglądać Twoje przypomnienia.' : 'This is what your reminders will look like.', url: '/', tag: 'test',
-    })).then(() => 'sent', (e: { statusCode?: number; message?: string }) => `failed ${e.statusCode ?? ''} ${e.message ?? ''}`)))
+    // { "sample": "shop" | "plan" | "dinnerTonight" | "lunch" | "dinnerLog" | "comeback" }: one of the real reminders, worded
+    // exactly as the rules word it (her real meals where it uses them), at a pretend time when it would be due.
+    const sampleOf = async (lang: 'en' | 'pl') => {
+      const kind = String(body.sample)
+      const today = new Date().toISOString().slice(0, 10), week = monday(today)
+      const { data: rows } = await db.from('plan_items').select('date, data').eq('user_id', userId).gte('date', week).lte('date', addDays(week, 6))
+      const plan = (rows ?? []).map((p) => ({ date: p.date, meal: p.data?.meal, recipeId: p.data?.recipeId, leftover: !!p.data?.leftoverOf, title: '' }))
+      const slot = { dow: 1, hhmm: '17:00', learned: false }
+      const base: Person = { lang, logDates: [], loggedToday: [], plan, tickedThisWeek: false, planSlot: { dow: 0, hhmm: '18:00', learned: false }, shopSlot: slot, sentToday: [], sentThisWeek: [] }
+      // Pretend dates: Monday of this week (shopping), a Sunday (planning), etc., with just enough history for the rule to apply.
+      const ago = (n: number) => addDays(week, -n)
+      const cases: Record<string, [Person, string, string, number]> = {
+        shop: [{ ...base, plan: plan.some((x) => !x.leftover) ? plan.map((x) => ({ ...x, date: week })) : [1, 2, 3, 4, 5].map((i) => ({ date: week, meal: 'dinner', recipeId: `x${i}`, leftover: false, title: '' })) }, week, '17:00', 1],
+        plan: [{ ...base, plan: [] }, ago(1), '18:00', 0],
+        dinnerTonight: [{ ...base, plan: [{ date: week, meal: 'dinner', recipeId: plan.find((x) => x.meal === 'dinner')?.recipeId ?? 'r', leftover: false, title: lang === 'pl' ? 'Kremowe orzo pomidorowe' : 'Creamy tomato orzo' }] }, week, '16:30', 1],
+        lunch: [{ ...base, logDates: [ago(1), ago(2)] }, week, '14:30', 1],
+        dinnerLog: [{ ...base, logDates: [ago(1), week], loggedToday: ['lunch'] }, week, '20:30', 1],
+        comeback: [{ ...base, logDates: [ago(3), ago(4)] }, week, '19:00', 1],
+      }
+      const c = cases[kind]
+      return c ? due(...c).find((m) => m.kind === kind) : undefined
+    }
+    const results = await Promise.all(fresh.map(async (s) => {
+      const lang = (s.lang === 'pl' ? 'pl' : 'en') as 'en' | 'pl'
+      const m = body.sample ? await sampleOf(lang) : { title: lang === 'pl' ? 'Przypomnienia działają!' : 'Reminders are working!', body: lang === 'pl' ? 'Tak będą wyglądać Twoje przypomnienia.' : 'This is what your reminders will look like.', url: '/', tag: 'test' }
+      if (!m) return 'unknown sample'
+      return webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag }))
+        .then(() => `sent: ${m.title} / ${m.body}`, (e: { statusCode?: number; message?: string }) => `failed ${e.statusCode ?? ''} ${e.message ?? ''}`)
+    }))
     return Response.json({ phones: fresh.length, results })
   }
   const people = [...new Set((subs as Sub[]).map((s) => s.user_id))]
