@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
       const { data: rows } = await db.from('plan_items').select('date, data').eq('user_id', userId).gte('date', week).lte('date', addDays(week, 6))
       const plan = (rows ?? []).map((p) => ({ date: p.date, meal: p.data?.meal, recipeId: p.data?.recipeId, leftover: !!p.data?.leftoverOf, title: '' }))
       const slot = { dow: 1, hhmm: '17:00', learned: false }
-      const base: Person = { lang, logDates: [], loggedToday: [], plan, tickedThisWeek: false, planSlot: { dow: 0, hhmm: '18:00', learned: false }, shopSlot: slot, sentToday: [], sentThisWeek: [] }
+      const base: Person = { lang, logDates: [], loggedToday: [], plan, tickedThisWeek: false, planSlot: { dow: 5, hhmm: '18:00', learned: false }, shopSlot: slot, sentToday: [], sentThisWeek: [] }
       // Pretend dates: Monday of this week (shopping), a Sunday (planning), etc., with just enough history for the rule to apply.
       const ago = (n: number) => addDays(week, -n)
       const cases: Record<string, [Person, string, string, number]> = {
@@ -174,7 +174,7 @@ Deno.serve(async (req) => {
         date: p.date, meal: p.data?.meal, recipeId: p.data?.recipeId, leftover: !!p.data?.leftoverOf, title: titleOf(p.data?.recipeId, lang),
       })),
       // Learned from when she added meals to her plan (older items: when they were last saved) and her shopping trips.
-      planSlot: usualSlot((plans.data ?? []).filter((p) => p.user_id === user && !p.data?.leftoverOf).map((p) => p.data?.createdAt ?? Date.parse(p.updated_at)), tz, { dow: 0, hhmm: '18:00' }),
+      planSlot: usualSlot((plans.data ?? []).filter((p) => p.user_id === user && !p.data?.leftoverOf).map((p) => p.data?.createdAt ?? Date.parse(p.updated_at)), tz, { dow: 5, hhmm: '18:00' }),
       shopSlot: usualSlot(profile.profile?.shopTimes ?? [], tz, { dow: 1, hhmm: '17:00' }),
       tickedThisWeek: Object.entries(shopping.ticked ?? {}).some(([k, v]) => v && k.startsWith(week + ':')),
       sentToday: (sent.data ?? []).filter((s) => s.user_id === user && s.day === today).map((s) => s.kind as Kind),

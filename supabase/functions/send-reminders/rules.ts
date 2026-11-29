@@ -34,7 +34,9 @@ const COPY = {
     weekSeven: ['7 out of 7 👏', 'Not everyone pulls that off. And there’s more…'],
     weekProtein: ['Protein era 💪', 'See how many days you smashed it this week.'],
     week: ['We crunched your week', 'One number might surprise you.'],
-    plan: ['Ready to plan your week?', 'Pick a few favourites and your shopping list builds itself.'],
+    plan: ['Plan your week? 🗓️', 'Pick a few favourites and your list writes itself.'],
+    planFri: ['Plan next week? 🗓️', 'Sort it tonight, then shop over the weekend.'],
+    planSat: ['Weekend shop? 🛒', 'Plan a few meals and your list writes itself.'],
     dinnerTonight: ['Tonight’s dinner 🍽️', '{title}. Tap to see the recipe.'],
     shop: ['Done your shopping yet?', '{n} {meals} waiting on your list.'],
     lunch: ['What did you have for lunch?', 'Log it now while you remember.'],
@@ -47,7 +49,9 @@ const COPY = {
     weekSeven: ['7 na 7 👏', 'Nie każdej się to udaje. A to nie wszystko…'],
     weekProtein: ['Białkowa era 💪', 'Zobacz, ile dni dałaś radę w tym tygodniu.'],
     week: ['Podliczyłyśmy Twój tydzień', 'Jedna liczba może Cię zaskoczyć.'],
-    plan: ['Zaplanujesz swój tydzień?', 'Wybierz kilka ulubionych dań, a lista zakupów zrobi się sama.'],
+    plan: ['Plan na tydzień? 🗓️', 'Wybierz kilka ulubionych dań, a lista zrobi się sama.'],
+    planFri: ['Plan na tydzień? 🗓️', 'Ogarnij go dziś, a zakupy zrób w weekend.'],
+    planSat: ['Zakupy w weekend? 🛒', 'Zaplanuj kilka posiłków, a lista zrobi się sama.'],
     dinnerTonight: ['Dzisiejsza kolacja 🍽️', '{title}. Dotknij, żeby zobaczyć przepis.'],
     shop: ['Zakupy już zrobione?', 'Lista na zaplanowane posiłki ({n}) czeka.'],
     lunch: ['Co zjadłaś na lunch?', 'Zapisz teraz, póki pamiętasz.'],
@@ -156,9 +160,9 @@ export function due(p: Person, today: string, hhmm: string, dow: number): Messag
   const active = logger || planner || [...days].length > 0
   const week = monday(today)
   const out: Message[] = []
-  const say = (kind: Kind, url: string, vars: Record<string, string | number> = {}) => {
+  const say = (kind: Kind, url: string, vars: Record<string, string | number> = {}, copy: keyof typeof COPY['en'] = kind) => {
     if (p.sentToday.includes(kind)) return
-    const [t, b] = COPY[p.lang][kind]
+    const [t, b] = COPY[p.lang][copy]
     const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''))
     out.push({ kind, title: fill(t), body: fill(b), url, tag: kind })
   }
@@ -166,13 +170,15 @@ export function due(p: Person, today: string, hhmm: string, dow: number): Messag
   // Your week on a plate: Sunday 10:00, for the week just gone (Sunday to Saturday), if she logged on 2+ of those days,
   // has been on the app for more than a week and hasn't opened it yet. Opens straight into the recap.
   if (dow === 0 && hhmm === '10:00' && weekDue(p, today) && !p.sentToday.includes('week')) out.push(weekMessage(p))
-  // Planning: at the time she usually plans (learned; until then Sunday 6pm), if the week she's planning for has fewer
-  // than 3 meals. Planners, and anyone not using the app lately (not loggers who don't plan).
-  if (dow === p.planSlot.dow && hhmm === p.planSlot.hhmm && (planner || !active) && !p.sentToday.includes('week') && !out.some((m) => m.kind === 'week')) {
+  // Planning: at the time she usually plans (learned), or for everyone else Friday 6pm so the weekend is free for the shop,
+  // with one more nudge on Saturday at 10am if it's still not done. Only if the week she's planning has fewer than 3 meals.
+  // Planners, and anyone not using the app lately (not loggers who don't plan).
+  const planTime = p.planSlot.learned ? dow === p.planSlot.dow && hhmm === p.planSlot.hhmm : (dow === 5 && hhmm === '18:00') || (dow === 6 && hhmm === '10:00')
+  if (planTime && (planner || !active) && !p.sentToday.includes('week') && !out.some((m) => m.kind === 'week')) {
     // Planning on a Monday is for this week; any other day, for the week starting next Monday.
     const target = dow === 1 ? week : monday(addDays(today, 7))
     const planned = p.plan.filter((x) => x.date >= target && x.date <= addDays(target, 6)).length
-    if (planned < 3) say('plan', '/plan')
+    if (planned < 3) say('plan', '/plan', {}, p.planSlot.learned ? 'plan' : dow === 5 ? 'planFri' : 'planSat')
   }
   // Tonight's dinner (planners): what's planned, a tap away.
   if (hhmm === '16:30') {

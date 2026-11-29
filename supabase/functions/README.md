@@ -24,7 +24,7 @@ Push reminders to plan, shop and log, sent at the right time for each person. Th
 Settings > Reminders) and saves it in `push_subscriptions`; this function runs every half hour and sends what's due.
 The rules are in `send-reminders/rules.ts`:
 
-- **Planning**: at the time she usually plans (learned from when she adds meals; until then Sunday 6pm), if the week she's planning has fewer than 3 meals. Not sent to people who only log.
+- **Planning**: at the time she usually plans (learned from when she adds meals); until then Friday 6pm, so the weekend is free for the shop, and once more Saturday 10am if still not planned. Only if the week she's planning has fewer than 3 meals. Not sent to people who only log.
 - **Tonight's dinner**: 4:30pm when a dinner is planned today; tapping opens the recipe.
 - **Shopping**: at the time she usually shops (learned from her shopping trips; until then Monday 5pm), if the week has meals planned and nothing is ticked yet. Once more the next day if still untouched.
 - **Logging** (people who logged on 2+ of the last 7 days): 2:30pm if nothing logged today (and she logged yesterday), 8:30pm if no dinner logged.
