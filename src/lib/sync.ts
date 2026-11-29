@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { useStore, type SyncMeta } from '../store'
+import { uid as uid_ } from './util'
 import type { LogEntry, PlanItem, Recipe, ShoppingState, WeightEntry } from '../types'
 
 /**
@@ -153,7 +154,30 @@ export async function syncNow(uid: string): Promise<void> {
     if (merged.profile?.profile || remote.profile) applyRemote(merged)
     useStore.getState().setSync({ ownerId: uid, snap: { ...snapshotOf(remote), photos: snap.photos ?? {} } })
   }
+  if (household) shareRecipesWith(household.partners)
   await push(uid)
+}
+
+/**
+ * A plan we share only shows meals whose recipe both of us can see. A recipe from a friend the other person isn't
+ * linked to (her cousin's, say) can't be seen by them, so it's copied into my own recipes and the plan points at the copy.
+ */
+function shareRecipesWith(partners: string[]) {
+  const s = useStore.getState()
+  const swap = new Map<string, string>()
+  const added: Recipe[] = []
+  for (const p of s.plan) {
+    if (p.ownerId || swap.has(p.recipeId)) continue
+    const r = s.recipes.find((x) => x.id === p.recipeId)
+    if (!r?.ownerId || partners.includes(r.ownerId)) continue
+    const have = [...s.recipes, ...added].find((x) => !x.ownerId && x.copyOf === r.id)
+    const { ownerId: _o, ...plain } = r // eslint-disable-line @typescript-eslint/no-unused-vars
+    const copy = have ?? { ...plain, id: uid_(), copyOf: r.id, copyFrom: r.ownerId, favourite: false, createdAt: Date.now() }
+    if (!have) added.push(copy)
+    swap.set(r.id, copy.id)
+  }
+  if (!swap.size) return
+  useStore.setState({ recipes: [...s.recipes, ...added], plan: s.plan.map((p) => (!p.ownerId && swap.has(p.recipeId) ? { ...p, recipeId: swap.get(p.recipeId)! } : p)) })
 }
 
 async function photoForCloud(uid: string, kind: string, id: string, photo: string | undefined, photos: Record<string, string>): Promise<string | undefined> {

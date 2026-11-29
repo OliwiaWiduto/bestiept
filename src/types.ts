@@ -59,6 +59,10 @@ export type Recipe = {
   ownerId?: string
   /** Language the recipe was written in. Older recipes don't have it, so it's guessed. */
   lang?: Lang
+  /** Set on her own copy of a friend's recipe (the friend's recipe id), made when she plans it in a shared plan */
+  copyOf?: string
+  /** Whose recipe that copy came from (person id), so it can still say "From …" */
+  copyFrom?: string
   /** Set on her copy of one of our Bestie picks (the library recipe's id) */
   libId?: string
   /** Minutes she's actually busy (Bestie picks), when the total includes oven or fridge time */
