@@ -11,7 +11,7 @@ Two Supabase Edge Functions that call Claude:
 2. Get an API key at console.anthropic.com (Settings > API keys) and add some credit.
 3. In Supabase, go to Edge Functions > Secrets and add `ANTHROPIC_API_KEY`. Optional: add `AI_MODEL` to choose a different Claude model.
 4. Deploy both functions. Either:
-   - Dashboard: Edge Functions > Deploy a new function > "Via editor". Paste each `index.ts`, plus the `_shared` files.
+   - Dashboard: the editor can't reach `../_shared`, so paste the one-file version from `supabase/dashboard/` (e.g. `import-recipe.ts`, the shared files copied in). Remake it whenever the function or `_shared` changes.
    - Supabase CLI: `supabase functions deploy import-recipe scan-meal --project-ref nxixvwvdbhbsijmhtjyw`
 
 Until then, the app says "This isn't switched on yet" and everything else works as normal.
