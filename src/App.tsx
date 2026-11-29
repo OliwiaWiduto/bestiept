@@ -29,6 +29,7 @@ import Family from './screens/Family'
 import FamilyPerson from './screens/FamilyPerson'
 
 const NAV_SCREENS = ['/', '/recipes', '/plan', '/shopping', '/trends', '/settings', '/settings/goals']
+const FULL_SCREENS = ['/cook/', '/week']
 
 export default function App() {
   const hydrated = useHydrated()
@@ -125,7 +126,8 @@ export default function App() {
         <Route path="/family/:id" element={<FamilyPerson />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      {NAV_SCREENS.includes(pathname) && <BottomNav onLog={() => openLog()} />}
+      {/* Phones: only on the main tabs. Tablets/computers: a sidebar on every page except the full-screen ones. */}
+      {!FULL_SCREENS.some((p) => pathname.startsWith(p)) && <BottomNav onLog={() => openLog()} phoneHidden={!NAV_SCREENS.includes(pathname)} />}
       <InstallNudge />
       <LogFoodSheet />
       <ToastHost />

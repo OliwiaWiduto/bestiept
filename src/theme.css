@@ -33,6 +33,8 @@
   --radius-lg: 28px;
   --radius-pill: 999px;
   --nav-h: 84px;
+  --nav-space: var(--nav-h); /* room the bottom nav takes (0 once it moves to the side) */
+  --rail: 0px; /* width of the side nav on tablets and computers */
 }
 
 * { box-sizing: border-box; }
@@ -65,7 +67,7 @@ img { display: block; max-width: 100%; }
 
 #root { max-width: 480px; margin: 0 auto; min-height: 100dvh; position: relative; }
 
-.screen { padding: calc(env(safe-area-inset-top) + 24px) 24px calc(var(--nav-h) + 40px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
+.screen { --pad: 24px; padding: calc(env(safe-area-inset-top) + 24px) var(--pad) calc(var(--nav-space) + 40px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
 .screen.no-nav { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 .row { display: flex; align-items: center; gap: 12px; }
@@ -109,7 +111,7 @@ img { display: block; max-width: 100%; }
 .chip { height: 36px; padding: 0 14px; border-radius: var(--radius-pill); border: 1.5px solid var(--line); background: transparent; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; white-space: nowrap; }
 .chip[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: var(--on-green); }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.chips.scroll { flex-wrap: nowrap; overflow-x: auto; margin: 0 -24px; padding: 0 24px; scrollbar-width: none; }
+.chips.scroll { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(-1 * var(--pad, 24px)); padding: 0 var(--pad, 24px); scrollbar-width: none; }
 .tag { height: 20px; padding: 0 8px; border-radius: var(--radius-pill); background: var(--peach-soft); color: var(--green); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; }
 
 .track { height: 14px; border-radius: var(--radius-pill); background: var(--track); overflow: hidden; }
@@ -150,7 +152,7 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 44px; 
 .empty { text-align: center; padding: 32px 16px; color: var(--ink-muted); display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .empty img { width: 72px; height: 72px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.hero-photo { height: 300px; margin: calc(-24px - env(safe-area-inset-top)) -24px 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: var(--butter-soft) center / cover no-repeat; position: relative; display: flex; align-items: center; justify-content: center; color: var(--green); }
+.hero-photo { height: 300px; margin: calc(-24px - env(safe-area-inset-top)) calc(-1 * var(--pad, 24px)) 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: var(--butter-soft) center / cover no-repeat; position: relative; display: flex; align-items: center; justify-content: center; color: var(--green); }
 .hero-photo .icon-btn { position: absolute; top: calc(env(safe-area-inset-top) + 24px); }
 .toast { width: max-content; max-width: calc(100% - 48px); text-align: center; position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 12px); background: var(--green); color: var(--on-green); padding: 12px 18px; border-radius: 18px; font-size: 14px; line-height: 20px; font-weight: 600; z-index: 60; box-shadow: 0 6px 20px rgba(0,0,0,.15); }
 
@@ -309,8 +311,8 @@ input[type=number] { -moz-appearance: textfield; }
 
 /* Shopping: list as text, a bar to start shopping, a basket to tick things into */
 .list-text { height: auto; min-height: 220px; padding: 16px; font-size: 16px; line-height: 30px; resize: none; background: var(--surface-raised); }
-.shop-bar { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 31; padding: 12px 20px 14px; background: linear-gradient(to top, var(--surface) 70%, transparent); max-width: 480px; margin: 0 auto; }
-.basket-btn { position: fixed; right: max(20px, calc(50% - 240px + 20px)); bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom)); z-index: 32; width: 64px; height: 64px; border-radius: 50%; border: none; background: var(--cherry); color: #fff; display: grid; place-items: center; box-shadow: 0 8px 20px rgba(212, 0, 63, .32); }
+.shop-bar { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-space) + env(safe-area-inset-bottom)); z-index: 31; padding: 12px 20px 14px; background: linear-gradient(to top, var(--surface) 70%, transparent); max-width: 480px; margin: 0 auto; }
+.basket-btn { position: fixed; right: max(20px, calc(50% - 240px + 20px)); bottom: calc(var(--nav-space) + 20px + env(safe-area-inset-bottom)); z-index: 32; width: 64px; height: 64px; border-radius: 50%; border: none; background: var(--cherry); color: #fff; display: grid; place-items: center; box-shadow: 0 8px 20px rgba(212, 0, 63, .32); }
 .basket-count { position: absolute; top: -4px; right: -4px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px; background: var(--lime); color: var(--green-deep); font-size: 13px; font-weight: 800; display: grid; place-items: center; border: 2px solid var(--surface); }
 .fly-chip { position: fixed; z-index: 300; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--cherry); color: #fff; font-size: 14px; font-weight: 600; display: flex; align-items: center; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
 .line-editor { border-radius: var(--radius-md); border: 1.5px solid var(--line); background: var(--surface-raised); padding: 8px 16px; display: flex; flex-direction: column; }
@@ -426,3 +428,160 @@ input[type=number] { -moz-appearance: textfield; }
 .plan-ghost { box-shadow: 0 14px 32px rgba(27, 33, 28, .22); transform: rotate(-1.5deg) scale(1.03); background: var(--surface-raised); }
 .drop-day { outline: 2px dashed var(--olive); outline-offset: 6px; border-radius: 18px; background: rgba(193, 208, 17, .08); }
 .plan-bin { transition: transform 150ms ease, background-color 150ms ease; animation: wk-pop 300ms cubic-bezier(.34,1.56,.64,1) both; }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Responsive layout. Phones (under 768px) are untouched: bottom nav, one column.
+   Tablets (768px+): the nav moves to a slim rail on the left, content sits in a
+   comfortable 760px column, drawers open as centred dialogs.
+   Computers (1100px+): the rail becomes a labelled sidebar, and the busy screens
+   (Today, Recipes, Plan, a recipe) spread into two columns or a grid.
+   ───────────────────────────────────────────────────────────────────────────── */
+.nav .nav-brand, .nav .nav-me, .fab-label { display: none; }
+/* Layout wrappers only matter on bigger screens; on phones their children flow as before. */
+.today-grid, .today-side, .today-main, .recipe-layout, .recipe-aside, .recipe-body, .plan-days { display: contents; }
+.today-weight { order: 1; }
+.recipe-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.picks-row { margin: 0 calc(-1 * var(--pad, 24px)); padding: 0 var(--pad, 24px) 4px; }
+
+@media (max-width: 767px) {
+  .nav.phone-hidden { display: none; }
+}
+
+@media (min-width: 768px) {
+  :root { --nav-space: 0px; }
+  body:has(.nav) { --rail: 96px; }
+  body:has(.nav) #root { padding-left: var(--rail); }
+  #root { max-width: none; }
+
+  /* Content column */
+  .screen { --pad: 40px; width: 100%; max-width: 760px; margin: 0 auto; padding-top: calc(env(safe-area-inset-top) + 40px); padding-bottom: calc(64px + env(safe-area-inset-bottom)); gap: 18px; }
+  .screen.no-nav { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
+  .screen.narrow { max-width: 520px; }
+  .today-avatar { display: none !important; }
+
+  /* Side rail */
+  .nav { top: 0; bottom: 0; left: 0; right: auto; transform: none; width: var(--rail); max-width: none; height: auto;
+    flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
+    padding: calc(env(safe-area-inset-top) + 20px) 0 calc(20px + env(safe-area-inset-bottom));
+    border-top: none; border-right: 1px solid var(--line); overflow-y: auto; overflow-x: visible; }
+  .nav.phone-hidden { display: flex; }
+  .nav a { width: 80px; padding: 6px 0; flex: none; }
+  .nav .nav-brand { display: flex; order: -2; margin-bottom: 10px; padding: 0 !important; }
+  .nav-brand img { width: 44px; height: 44px; border-radius: 14px; }
+  .nav-brand span { display: none; }
+  .nav-fab { order: -1; margin: 0 0 14px !important; }
+  .nav .fab { width: 56px; height: 56px; border: none; box-shadow: 0 6px 16px rgba(213, 0, 66, .25); }
+  .nav .nav-me { display: flex; margin-top: auto; justify-content: center; padding: 8px 0 !important; }
+  .nav-me-text { display: none; }
+  .nav-me.active > span:first-child { box-shadow: 0 0 0 3px var(--cherry-soft); }
+  /* The "tap + to log" tip points sideways from the rail */
+  .nav .coach.above { bottom: auto; top: 50%; left: calc(100% + 14px); transform: translateY(-50%); }
+  .nav .coach.center::after { left: -6px; top: calc(50% - 7px); bottom: auto; }
+
+  /* Things pinned to the bottom line up with the content column, not the whole window */
+  .bottom-bar { left: var(--rail); right: 0; margin: 0 auto; transform: none; width: auto; max-width: 760px;
+    padding: 16px 40px calc(16px + env(safe-area-inset-bottom)); border: 1px solid var(--line); border-bottom: none; border-radius: 24px 24px 0 0; box-shadow: 0 -8px 24px rgba(27, 33, 28, .06); }
+  .narrow .bottom-bar, .screen.narrow ~ .bottom-bar { max-width: 520px; }
+  .shop-bar { left: var(--rail); right: 0; max-width: 760px; padding-left: 40px; padding-right: 40px; }
+  .basket-btn { right: max(24px, calc((100% - var(--rail) - 760px) / 2 + 24px)); }
+  .toast { left: calc(var(--rail) + (100% - var(--rail)) / 2); max-width: min(520px, calc(100% - var(--rail) - 48px)); }
+
+  /* Drawers become centred dialogs */
+  .sheet-backdrop { align-items: center; padding: 32px; }
+  .sheet { max-width: 560px; max-height: min(88dvh, 860px); border-radius: var(--radius-lg); padding: 20px 28px 28px; box-shadow: 0 24px 64px rgba(27, 33, 28, .22); }
+  .sheet-handle { display: none; }
+
+  /* A recipe's picture becomes a rounded card instead of running off the edges */
+  .hero-photo { margin: 0; border-radius: var(--radius-lg); height: 340px; }
+  .hero-photo .icon-btn { top: 16px; }
+
+  .recipe-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+
+  /* Full-screen modes keep a readable line length */
+  .cooking, .voice { padding-left: max(24px, calc((100% - 720px) / 2)); padding-right: max(24px, calc((100% - 720px) / 2)); }
+  .cook-drawer { margin: 0; border-radius: 24px 24px 0 0; }
+
+  /* Hover states for mouse users */
+  @media (hover: hover) {
+    .nav a:not(.active):not(.nav-brand):hover .nav-icon { background: var(--track); }
+    .meal-row:hover, .dashed:hover, .card[role]:hover, button.card:hover { filter: brightness(.985); }
+    .btn:not(:disabled):hover { filter: brightness(.96); }
+    .chip:not([aria-pressed='true']):hover { border-color: var(--stone); }
+  }
+}
+
+@media (min-width: 1100px) {
+  body:has(.nav) { --rail: 248px; }
+  .screen { padding-top: calc(env(safe-area-inset-top) + 48px); }
+  .screen.wide { --pad: 48px; max-width: 1240px; }
+
+  /* Labelled sidebar */
+  .nav { align-items: stretch; padding: calc(env(safe-area-inset-top) + 28px) 16px calc(20px + env(safe-area-inset-bottom)); gap: 4px; }
+  .nav a { width: auto; flex-direction: row; align-items: center; gap: 12px; height: 48px; padding: 0 12px 0 6px; border-radius: 999px; font-size: 15px; }
+  .nav a.active { background: var(--cherry-soft); }
+  .nav a.active .nav-icon { background: transparent; }
+  .nav-icon { width: 40px; }
+  .nav .nav-brand { height: auto !important; gap: 10px !important; margin: 0 0 18px; padding: 0 8px !important; background: none !important; }
+  .nav-brand img { width: 40px; height: 40px; }
+  .nav-brand span { display: inline; font-family: var(--font-display); font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--green); }
+  .nav-fab { margin: 0 0 18px !important; }
+  .nav .fab { flex: 1; width: auto; height: 52px; gap: 8px; font-size: 16px; font-weight: 600; }
+  .nav .fab svg { width: 22px; height: 22px; }
+  .fab-label { display: inline; }
+  .nav .nav-me { height: auto !important; padding: 8px !important; border-radius: 20px !important; justify-content: flex-start; }
+  .nav .nav-me.active { background: var(--cherry-soft); }
+  .nav-me.active > span:first-child { box-shadow: none; }
+  .nav-me-text { display: flex; flex-direction: column; min-width: 0; line-height: 18px; }
+  .nav-me-text b { color: var(--ink); font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-me-text span { color: var(--ink-muted); font-size: 13px; font-weight: 500; }
+  .nav .coach.above { left: 50%; top: calc(100% + 12px); transform: translateX(-50%); }
+  .nav .coach.center::after { left: calc(50% - 7px); top: -6px; }
+
+  /* Today: numbers on the left (they stay in view while scrolling meals), meals on the right */
+  .today-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px; align-items: start; }
+  .today-side, .today-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .today-side { position: sticky; top: 32px; }
+  .today-main > .heading:first-child { padding-top: 10px !important; }
+  .today-weight { order: 0; margin-top: 0 !important; }
+
+  /* Plan: days side by side as cards */
+  .plan-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; align-items: start; }
+  .plan-day { background: var(--surface-raised); border-radius: var(--radius-lg); padding: 18px; min-width: 0; }
+  .plan-day .meal-row { background: var(--surface); }
+  .plan-days > .empty { grid-column: 1 / -1; }
+
+  /* A recipe: picture and numbers on the left, ingredients and method on the right */
+  .recipe-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 40px; align-items: start; }
+  .recipe-aside, .recipe-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .recipe-body > .heading:first-child { margin-top: 2px; }
+  .screen.wide ~ .bottom-bar, .wide .bottom-bar { max-width: 1240px; padding-left: 48px; padding-right: 48px; justify-content: flex-end; }
+  .wide .bottom-bar > .btn { flex: 0 1 260px !important; }
+
+  .recipe-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+}
+@media (min-width: 1100px) {
+  /* Mouse users can't swipe sideways: filters wrap, and Bestie picks show one full row (See all for the rest) */
+  .screen .chips.scroll { flex-wrap: wrap; margin: 0; padding: 0; overflow: visible; }
+  .picks-row { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-template-rows: auto; grid-auto-rows: 0; row-gap: 0 !important; column-gap: 16px !important; overflow: hidden !important; margin: 0; padding: 0; }
+  .picks-row > button { width: auto !important; }
+  .picks-row > button > .thumb { height: 128px !important; }
+}
+@media (min-width: 1100px) {
+  /* Wide pages: the action buttons float at the bottom right over a soft fade instead of a full-width panel */
+  .wide .bottom-bar, .screen.wide ~ .bottom-bar { border: none; border-radius: 0; box-shadow: none; background: linear-gradient(to top, var(--surface) 62%, rgba(255, 248, 243, 0)); padding-top: 32px; }
+}
+
+/* Sign in / create account: on phones as before. Bigger screens: centred, with dishes scattered around it. */
+.auth-art { display: none; }
+@media (min-width: 768px) {
+  .screen.auth { justify-content: center; align-items: stretch; text-align: center; padding-top: 48px !important; padding-bottom: 48px !important; position: relative; z-index: 1; }
+  .screen.auth > img { align-self: center; }
+  .screen.auth form { text-align: left; }
+  .auth-art { display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+  .auth-art img { position: absolute; height: auto; filter: drop-shadow(0 8px 14px rgba(49, 54, 22, .10)); }
+}
+/* Mid-size windows: pull the dishes further out so they don't crowd the form */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .auth-art img { scale: .7; }
+  .auth-art img:nth-child(2), .auth-art img:nth-child(4), .auth-art img:nth-child(8), .auth-art img:nth-child(10) { display: none; }
+}

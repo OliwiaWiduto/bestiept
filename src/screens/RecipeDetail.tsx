@@ -63,7 +63,10 @@ export default function RecipeDetail() {
   const swapP = params.get('swapP') !== null ? Number(params.get('swapP')) : null
 
   return (
-    <main className="screen no-nav" style={{ paddingTop: 24 }}>
+    <main className="screen no-nav wide" style={{ paddingTop: 24 }}>
+      {/* Phones: one column. Computers: picture and numbers on the left, ingredients and method on the right. */}
+      <div className="recipe-layout">
+      <div className="recipe-aside">
       <div className="hero-photo" role="img" aria-label={r.title} style={{ backgroundImage: photo ? `url(${photo})` : undefined }}>
         {!photo && <img src={foodArt(r.title, r.category)} alt="" style={{ width: 170, height: 170 }} />}
         <button className="icon-btn" style={{ left: 24 }} aria-label={t('back')} onClick={() => nav(-1)}><Icon name="back" /></button>
@@ -128,6 +131,8 @@ export default function RecipeDetail() {
         <Stepper value={servings} onChange={setServings} label={t('servings')} />
       </section>
 
+      </div>
+      <div className="recipe-body">
       <h2 className="heading">{t('ingredients')}</h2>
       <div className="card tight">
         {r.ingredients.map((i) => (
@@ -154,7 +159,8 @@ export default function RecipeDetail() {
           </div>
         ))}
       </div>
-
+      </div>
+      </div>
 
       <div className="bottom-bar">
         {/* Opened from the plan: it's already there, so just cooking */}

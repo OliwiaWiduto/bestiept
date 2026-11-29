@@ -46,7 +46,7 @@ export default function Recipes() {
   }, [recipes, picks, filter, q])
 
   return (
-    <main className="screen">
+    <main className="screen wide">
       <div className="between" style={{ paddingTop: 8 }}>
         <h1 className="display">{t('recipes')}</h1>
         <span style={{ position: 'relative' }}>
@@ -76,7 +76,7 @@ export default function Recipes() {
             <button className="link-btn" onClick={() => setFilter('picks')}>{t('seeAllN', { n: LIBRARY.length })}</button>
           </div>
           <span className="caption" style={{ marginTop: -6 }}>{t('bestiePicksSub')}</span>
-          <div className="row" style={{ gap: 12, overflowX: 'auto', margin: '0 -24px', padding: '0 24px 4px', alignItems: 'flex-start', scrollbarWidth: 'none' }}>
+          <div className="row picks-row" style={{ gap: 12, overflowX: 'auto', alignItems: 'flex-start', scrollbarWidth: 'none' }}>
             {LIBRARY.map((l) => <PickCard key={l.id} l={l} width={132} />)}
           </div>
           {list.length > 0 && <h2 className="heading" style={{ paddingTop: 6 }}>{t('yourRecipes')}</h2>}
@@ -92,7 +92,7 @@ export default function Recipes() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+      <div className="recipe-grid">
         {list.map((r) => <RecipeCard key={r.id} r={r} onOpen={() => nav(`/recipes/${r.id}`)} />)}
       </div>
 

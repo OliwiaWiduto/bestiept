@@ -156,7 +156,7 @@ export default function Plan() {
   const draggingRecipe = draggingItem ? recipes.find((x) => x.id === draggingItem.recipeId) : undefined
 
   return (
-    <main className="screen">
+    <main className="screen wide">
       <div className="between" style={{ paddingTop: 8, alignItems: 'flex-end' }}>
         <div className="stack" style={{ gap: 2 }}>
           <span className="eyebrow">{range}</span>
@@ -213,6 +213,8 @@ export default function Plan() {
       )}
       {inWeek.length === 0 && <div className="empty"><img src="/icons/cat-cupboard.png" alt="" /><p style={{ margin: 0 }}>{t('planEmpty')}</p></div>}
 
+      {/* Phones: days one under another. Computers: days side by side, so the week fits on screen. */}
+      <div className="plan-days">
       {days.map((d) => {
         const items = inWeek.filter((p) => p.date === d).sort((a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal))
         const past = d < today()
@@ -222,7 +224,7 @@ export default function Plan() {
         const day = items.reduce((acc, p) => { const n = recipes.find((x) => x.id === p.recipeId)?.nutrition; return n ? { kcal: acc.kcal + n.kcal, protein: acc.protein + n.protein, carbs: acc.carbs + n.carbs, fat: acc.fat + n.fat } : acc }, { kcal: 0, protein: 0, carbs: 0, fat: 0 })
         const next = MEALS.find((m) => !items.some((p) => p.meal === m)) ?? 'snack'
         return (
-          <section key={d} id={`day-${d}`} data-day={d} className={`stack${drag && drag.overDay === d && draggingItem?.date !== d ? ' drop-day' : ''}`} style={{ scrollMarginTop: 20 }}>
+          <section key={d} id={`day-${d}`} data-day={d} className={`stack plan-day${drag && drag.overDay === d && draggingItem?.date !== d ? ' drop-day' : ''}`} style={{ scrollMarginTop: 20 }}>
             <div className="between">
               <h2 className="heading">{fmt(d, t.lang, { weekday: 'long', day: 'numeric' })}</h2>
               {items.length > 0 && <span className="small muted" style={{ textAlign: 'right' }}><b style={{ color: 'var(--ink)', fontWeight: 600 }}>{Math.round(day.kcal).toLocaleString(t.lang === 'pl' ? 'pl-PL' : 'en-GB')} {t('kcal')}</b> · P {Math.round(day.protein)} · C {Math.round(day.carbs)} · F {Math.round(day.fat)}</span>}
@@ -259,6 +261,7 @@ export default function Plan() {
           </section>
         )
       })}
+      </div>
 
 
       <RecipePicker open={!!pickFor} meal={pickFor?.meal} days={days} onClose={() => setPickFor(null)}

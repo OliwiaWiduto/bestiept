@@ -56,7 +56,7 @@ export default function Settings() {
   const saveBar = (
     <>
       {dirty && (
-        <div className="bottom-bar" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8, bottom: 'calc(var(--nav-h) + env(safe-area-inset-bottom))', paddingBottom: 16, zIndex: 31, borderRadius: '24px 24px 0 0', boxShadow: '0 -8px 24px rgba(27, 33, 28, .1)' }}>
+        <div className="bottom-bar" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8, bottom: 'calc(var(--nav-space) + env(safe-area-inset-bottom))', paddingBottom: 16, zIndex: 31, borderRadius: '24px 24px 0 0', boxShadow: '0 -8px 24px rgba(27, 33, 28, .1)' }}>
           {detailsDirty && <span className="small muted" style={{ textAlign: 'center' }}>{t('detailsChangedHint')}</span>}
           {detailsDirty && <button className="btn primary block" onClick={() => saveAll(true)}>{t('saveUpdateTargets')}</button>}
           <div className="row" style={{ gap: 10 }}>
@@ -72,7 +72,7 @@ export default function Settings() {
   const goalSummary = [goalLabel, (profile.goal === 'lose' || profile.goal === 'gain') ? t(profile.pace === 'faster' ? 'paceFaster' : 'paceSlower') : null, `${targets.kcal} ${t('kcal')}`].filter(Boolean).join(' · ')
 
   if (goalsPage) return (
-    <main className="screen" style={dirty ? { paddingBottom: 'calc(var(--nav-h) + 260px + env(safe-area-inset-bottom))' } : undefined}>
+    <main className="screen" style={dirty ? { paddingBottom: 'calc(var(--nav-space) + 260px + env(safe-area-inset-bottom))' } : undefined}>
       <div className="row"><BackButton to="/settings" /></div>
       <h1 className="display">{t('goalsTargets')}</h1>
 
@@ -119,7 +119,7 @@ export default function Settings() {
   )
 
   return (
-    <main className="screen" style={dirty ? { paddingBottom: 'calc(var(--nav-h) + 260px + env(safe-area-inset-bottom))' } : undefined}>
+    <main className="screen" style={dirty ? { paddingBottom: 'calc(var(--nav-space) + 260px + env(safe-area-inset-bottom))' } : undefined}>
       <div className="row"><BackButton to="/" /></div>
       <h1 className="display">{t('settings')}</h1>
 

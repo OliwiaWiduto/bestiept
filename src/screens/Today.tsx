@@ -44,14 +44,30 @@ export default function Today() {
   const weekAgo = [...weights].reverse().find((w) => w.date <= addDays(today(), -7))
   const diff = latest && weekAgo ? Math.round((latest.kg - weekAgo.kg) * 10) / 10 : null
 
+  const weightCard = (
+      <section className="card between today-weight" style={{ marginTop: 4 }}>
+      <div className="stack" style={{ gap: 2 }}>
+        <span className="caption">{t('weight')}</span>
+        <span style={{ fontFamily: 'var(--font-display)', fontSize: 28, lineHeight: '32px', fontWeight: 700, color: 'var(--green)' }}>{latest ? formatWeight(latest.kg, units) : '—'}</span>
+        <span className="small" style={{ color: 'var(--green)', fontWeight: 500 }}>
+          {diff === null ? (latest ? '' : t('weightNone')) : diff < 0 ? t('weightDown', { n: formatDiff(diff, units) }) : diff > 0 ? t('weightUp', { n: formatDiff(diff, units) }) : t('weightSame')}
+        </span>
+      </div>
+      <div className="stack" style={{ gap: 8, alignItems: 'flex-end' }}>
+        <button className="btn secondary small" onClick={() => setWeightOpen(true)}>{t('logToday')}</button>
+        <Link to="/week" className="small" style={{ fontWeight: 600 }}>{t('seeInsights')}</Link>
+      </div>
+    </section>
+  )
+
   return (
-    <main className="screen">
+    <main className="screen wide">
       <div className="between" style={{ paddingTop: 8 }}>
         <div className="stack" style={{ gap: 2, minWidth: 0 }}>
           <span className="eyebrow">{greeting}</span>
           <h1 className="display" style={nameSize ? { fontSize: nameSize, lineHeight: `${nameSize + 2}px`, overflowWrap: 'break-word' } : { overflowWrap: 'break-word' }}>{name || t('today')}</h1>
         </div>
-        <button aria-label={t('settings')} onClick={() => nav('/settings')} style={{ border: 'none', background: 'none', padding: 0, borderRadius: 999 }}>
+        <button className="today-avatar" aria-label={t('settings')} onClick={() => nav('/settings')} style={{ border: 'none', background: 'none', padding: 0, borderRadius: 999 }}>
           <Avatar name={profile.name} avatar={profile.avatar} size={52} />
         </button>
       </div>
@@ -67,6 +83,9 @@ export default function Today() {
         </button>
       )}
       {isToday && <WeekBar />}
+      {/* Phones: one column. Computers: the day's numbers and weight on the left, meals on the right. */}
+      <div className="today-grid">
+      <div className="today-side">
       <div className="between" style={{ background: 'var(--surface-raised)', borderRadius: 999, padding: 4 }}>
         <button className="icon-btn" style={{ background: 'transparent' }} aria-label={t('prevDay')} onClick={() => setViewDate(addDays(viewDate, -1))}><Icon name="back" /></button>
         <button onClick={() => setViewDate(today())} aria-label={isToday ? undefined : t('backToToday')} style={{ border: 'none', background: 'transparent', fontSize: 15, fontWeight: 600 }}>
@@ -76,8 +95,10 @@ export default function Today() {
       </div>
 
       <SummaryCard date={viewDate} totals={totals} targets={targets} goal={profile.goal} pace={profile.pace} />
+      {weightCard}
+      </div>
 
-
+      <div className="today-main">
       <h2 className="heading" style={{ paddingTop: 8 }}>{t('yourMeals')}</h2>
       <div className="stack">
         {MEALS.map((meal) => {
@@ -119,19 +140,8 @@ export default function Today() {
 
       {isToday && <RemindersCard />}
 
-      <section className="card between" style={{ marginTop: 4 }}>
-        <div className="stack" style={{ gap: 2 }}>
-          <span className="caption">{t('weight')}</span>
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: 28, lineHeight: '32px', fontWeight: 700, color: 'var(--green)' }}>{latest ? formatWeight(latest.kg, units) : '—'}</span>
-          <span className="small" style={{ color: 'var(--green)', fontWeight: 500 }}>
-            {diff === null ? (latest ? '' : t('weightNone')) : diff < 0 ? t('weightDown', { n: formatDiff(diff, units) }) : diff > 0 ? t('weightUp', { n: formatDiff(diff, units) }) : t('weightSame')}
-          </span>
-        </div>
-        <div className="stack" style={{ gap: 8, alignItems: 'flex-end' }}>
-          <button className="btn secondary small" onClick={() => setWeightOpen(true)}>{t('logToday')}</button>
-          <Link to="/week" className="small" style={{ fontWeight: 600 }}>{t('seeInsights')}</Link>
-        </div>
-      </section>
+      </div>
+      </div>
 
       <WeightSheet key={String(weightOpen)} open={weightOpen} onClose={() => setWeightOpen(false)} last={latest?.kg ?? profile.weightKg}
         onSave={(kg) => {

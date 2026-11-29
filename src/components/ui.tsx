@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { fileToDataUrl, toNum } from '../lib/util'
 import { usePhoto } from '../lib/sync'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useT } from '../i18n'
 import { foodArt } from '../lib/art'
 import { useStore } from '../store'
@@ -80,9 +80,12 @@ export function Avatar({ name, avatar, size = 48 }: { name: string; avatar?: str
   )
 }
 
-export function BottomNav({ onLog }: { onLog: () => void }) {
+/** Bottom bar on phones; on tablets and computers the same nav sits down the left side (see theme.css),
+ *  and stays there on inner pages too (`phoneHidden` hides it on phones only). */
+export function BottomNav({ onLog, phoneHidden }: { onLog: () => void; phoneHidden?: boolean }) {
   const t = useT()
   const path = useLocation().pathname
+  const profile = useStore((s) => s.profile)
   const onToday = path === '/'
   // In shopping mode the middle button becomes the basket, so it isn't competing with logging food.
   const basketMode = useStore((s) => path === '/shopping' && !!s.shopping.shoppingMode)
@@ -98,10 +101,14 @@ export function BottomNav({ onLog }: { onLog: () => void }) {
     </NavLink>
   )
   return (
-    <nav className="nav" aria-label="Main">
+    <nav className={`nav${phoneHidden ? ' phone-hidden' : ''}`} aria-label="Main">
+      <Link to="/" className="nav-brand" aria-label="BestiePT">
+        <img src="/pwa-192.png" alt="" width={40} height={40} />
+        <span>BestiePT</span>
+      </Link>
       {tab('/', 'clock', t('navToday'))}
       {tab('/recipes', 'book', t('navRecipes'))}
-      <span style={{ position: 'relative', marginTop: -30, display: 'flex' }}>
+      <span className="nav-fab" style={{ position: 'relative', marginTop: -30, display: 'flex' }}>
         {planDrag ? (
           <span id="plan-bin" className="fab plan-bin" role="img" aria-label={t('dropToRemove')} style={{ marginTop: 0, transform: planDrag.overBin ? 'scale(1.18)' : undefined, background: planDrag.overBin ? 'var(--green)' : 'var(--cherry)' }}>
             <Icon name="trash" size={28} sw={2.25} />
@@ -112,12 +119,18 @@ export function BottomNav({ onLog }: { onLog: () => void }) {
             {basketCount > 0 && <span className="basket-count">{basketCount}</span>}
           </button>
         ) : (
-          <button className="fab" style={{ marginTop: 0 }} aria-label={t('logFood')} onClick={() => { seeTip('log'); onLog() }}><Icon name="plus" size={28} sw={2.5} /></button>
+          <button className="fab" style={{ marginTop: 0 }} aria-label={t('logFood')} onClick={() => { seeTip('log'); onLog() }}><Icon name="plus" size={28} sw={2.5} /><span className="fab-label">{t('logFood')}</span></button>
         )}
         <CoachTip id="log" when={onToday && noLogsYet} place="above" align="center">{t('tipLog')}</CoachTip>
       </span>
       {tab('/plan', 'calendar', t('navPlan'))}
       {tab('/shopping', 'bag', t('navShopping'))}
+      {profile && (
+        <NavLink to="/settings" className={({ isActive }) => `nav-me${isActive || path.startsWith('/settings') || path.startsWith('/family') ? ' active' : ''}`} aria-label={t('settings')}>
+          <Avatar name={profile.name} avatar={profile.avatar} size={40} />
+          <span className="nav-me-text"><b>{profile.name}</b><span>{t('settings')}</span></span>
+        </NavLink>
+      )}
     </nav>
   )
 }

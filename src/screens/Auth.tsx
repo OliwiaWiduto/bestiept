@@ -46,7 +46,11 @@ export default function Auth({ recovery = false, onDone }: { recovery?: boolean;
   const pwValid = password.length >= 8
 
   return (
-    <main className="screen no-nav" style={{ minHeight: '100dvh', paddingTop: 'calc(env(safe-area-inset-top) + 48px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 150px)' }}>
+    <main className="screen no-nav narrow auth" style={{ minHeight: '100dvh', paddingTop: 'calc(env(safe-area-inset-top) + 48px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 150px)' }}>
+      {/* Tablets and computers: Bestie pick dishes scattered around the edges (hidden on phones) */}
+      <div className="auth-art" aria-hidden="true">
+        {AUTH_ART.map(([id, x, y, size, rot]) => <img key={id} src={`/icons/bp/bp-${id}.webp`} alt="" style={{ left: x, top: y, width: size, rotate: `${rot}deg` }} />)}
+      </div>
       <img src="/icons/cat-fruitveg.png" alt="" style={{ width: 80, height: 80 }} />
       <h1 className="display" style={{ fontSize: 40, lineHeight: '42px' }}>{t('authTitle')}</h1>
       <p className="muted" style={{ margin: 0 }}>{t('authSub')}</p>
@@ -78,3 +82,17 @@ export default function Auth({ recovery = false, onDone }: { recovery?: boolean;
     </main>
   )
 }
+
+// [dish, left, top, width, rotation]: kept to the sides so they never sit under the form.
+const AUTH_ART: [string, string, string, number, number][] = [
+  ['choc-oats', '6%', '8%', 150, -8],
+  ['iced-latte', '22%', '30%', 110, 10],
+  ['cottage-pancakes', '4%', '46%', 170, 6],
+  ['salmon-bagel', '19%', '70%', 140, -10],
+  ['berry-bowl', '3%', '80%', 120, 12],
+  ['eggs-avo', '78%', '6%', 160, 9],
+  ['banana-muffins', '88%', '28%', 120, -6],
+  ['beef-tacos', '74%', '42%', 150, -12],
+  ['halloumi-lentils', '86%', '62%', 150, 8],
+  ['hot-chocolate', '72%', '78%', 120, -4],
+]

@@ -64,7 +64,7 @@ export default function Onboarding() {
   )
 
   return (
-    <main className="screen no-nav" style={{ minHeight: '100dvh' }}>
+    <main className="screen no-nav narrow" style={{ minHeight: '100dvh' }}>
       <div className="between">
         {step > 0 ? <button className="icon-btn" aria-label={t('back')} onClick={prev}><Icon name="back" /></button> : <span style={{ width: 44, height: 44 }} />}
         <div style={{ display: 'flex', gap: 5 }} aria-hidden="true">
