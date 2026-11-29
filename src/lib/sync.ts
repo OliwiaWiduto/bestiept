@@ -184,7 +184,9 @@ function shareRecipesWith(partners: string[]) {
 /** What a recipe says (not whose it is, its id, favourite or translations), as a hash. */
 function recipeContent(r: Recipe): string {
   const { id: _i, ownerId: _o, favourite: _f, createdAt: _c, copyOf: _co, copyFrom: _cf, copyBase: _cb, tr: _t, ...content } = r // eslint-disable-line @typescript-eslint/no-unused-vars
-  return h(content)
+  // The same picture copied into my folder is still the same photo (the file name ends with the picture's hash).
+  const photo = content.photo?.startsWith('sb:') ? content.photo.match(/-([^-/]+)\.jpg$/)?.[1] ?? content.photo : content.photo
+  return h({ ...content, photo })
 }
 
 /** A copy she hasn't edited follows the friend's changes to the original. Once she edits it, it's hers and stays as it is. */
@@ -206,7 +208,10 @@ function followFriendsChanges() {
   if (changed) useStore.setState({ recipes })
 }
 
-async function photoForCloud(uid: string, kind: string, id: string, photo: string | undefined, photos: Record<string, string>): Promise<string | undefined> {
+async function photoForCloud(uid: string, kind: string, id: string, photo: string | undefined, photos: Record<string, string>, mine = true): Promise<string | undefined> {
+  // My copy of a friend's recipe: her photo is in her folder, which only people linked to her can see,
+  // so it's copied into mine (then the person I plan with sees it too).
+  if (mine && photo?.startsWith('sb:') && !photo.startsWith(`sb:${uid}/`)) return copyPhoto(uid, kind, id, photo.slice(3))
   if (!photo?.startsWith('data:')) return photo
   // Each version of a photo gets its own file name, so a new photo shows straight away
   // (the same name would keep showing the old picture from the cache until the app restarts).
@@ -223,6 +228,21 @@ async function photoForCloud(uid: string, kind: string, id: string, photo: strin
     photos[key] = ph
   }
   return `sb:${path}`
+}
+
+async function copyPhoto(uid: string, kind: string, id: string, from: string): Promise<string> {
+  const ph = from.match(/-([^-/]+)\.jpg$/)?.[1] ?? hash(from)
+  const to = `${uid}/${kind}-${id}-${ph}.jpg`
+  const bucket = supabase.storage.from('photos')
+  const { error } = await bucket.copy(from, to)
+  if (error && !/exist/i.test(error.message)) {
+    // Copying isn't allowed everywhere: download it and upload it again.
+    const { data, error: e2 } = await bucket.download(from)
+    if (e2 || !data) return `sb:${from}` // can't read it either: keep pointing at hers
+    const { error: e3 } = await bucket.upload(to, data, { upsert: true, contentType: 'image/jpeg' })
+    if (e3) return `sb:${from}`
+  }
+  return `sb:${to}`
 }
 
 let pushing: Promise<void> | null = null
@@ -254,7 +274,9 @@ async function pushOnce(uid: string) {
   for (const c of ['recipes', 'logs', 'plan', 'weights'] as Coll[]) {
     const cur = items(s, c)
     const prev = (snap[c] ??= {})
-    const changed = cur.filter((x) => prev[x.id] !== h(x))
+    // A copy of a friend's recipe still showing her photo goes up again, so the photo gets copied to my folder.
+    const foreign = (x: { id: string }) => c === 'recipes' && !(x as Recipe).ownerId && !!(x as Recipe).photo?.startsWith('sb:') && !(x as Recipe).photo!.startsWith(`sb:${uid}/`)
+    const changed = cur.filter((x) => prev[x.id] !== h(x) || foreign(x))
     const curIds = new Set(cur.map((x) => x.id))
     const removed = Object.keys(prev).filter((id) => !curIds.has(id))
 
@@ -262,18 +284,22 @@ async function pushOnce(uid: string) {
       if (c === 'weights') {
         const { error } = await supabase.from('weights').upsert(changed.map((w) => { const x = w as unknown as WeightEntry; return { user_id: uid, date: x.date, kg: x.kg, updated_at: now } }))
         if (error) throw error
+        for (const x of changed) prev[x.id] = h(x)
       } else {
         const rows = []
+        const moved = new Map<string, string>() // recipe id -> its photo, now in my folder
         for (const x of changed as (Recipe | LogEntry | PlanItem)[]) {
-          const photo = 'photo' in x ? await photoForCloud(uid, c, x.id, x.photo, photos) : undefined
+          const photo = 'photo' in x ? await photoForCloud(uid, c, x.id, x.photo, photos, !(x as Recipe).ownerId) : undefined
           const { ownerId, ...plain } = x as Recipe
           const data = 'photo' in x ? { ...plain, photo } : plain
+          if (foreign(x) && photo && photo !== (x as Recipe).photo) moved.set(x.id, photo)
           rows.push({ id: x.id, user_id: ownerId ?? uid, data, updated_at: now, ...('date' in x ? { date: x.date } : {}) })
         }
         const { error } = await supabase.from(TABLE[c]).upsert(rows)
         if (error) throw error
+        if (moved.size) useStore.setState({ recipes: useStore.getState().recipes.map((r) => (moved.has(r.id) ? { ...r, photo: moved.get(r.id) } : r)) })
+        for (const x of changed) prev[x.id] = h(moved.has(x.id) ? { ...x, photo: moved.get(x.id) } : x)
       }
-      for (const x of changed) prev[x.id] = h(x)
     }
     if (removed.length) {
       const q = c === 'weights'
