@@ -7,11 +7,14 @@ import type { Macros, Meal } from '../types'
 import { addDays, fmt, today } from '../lib/dates'
 import { foodArt } from '../lib/art'
 import { buildRecap, type Idea, type Quiz } from '../lib/recap'
+import { firstDay } from '../lib/nudges'
 import { buildWeek, commitWeek, cuisinesFor, type Cook, type Draft, type Mood } from '../lib/planner'
 import { planPick } from '../components/Nudges'
 import { buzz, playSound } from '../lib/celebrate'
 import { fetchTheirDay, householdLink, useFamily } from '../lib/family'
-import { Icon } from '../components/ui'
+import { Icon, toast } from '../components/ui'
+import { makeWeekCard } from '../lib/weekCard'
+import { shareInviteCard } from '../lib/inviteCard'
 
 // "Your week on a plate": the weekly recap as tap-through screens, ending with planning next week.
 
@@ -34,10 +37,10 @@ const ORDER: Meal[] = ['breakfast', 'lunch', 'dinner', 'snack']
 export default function WeekRecap() {
   const t = useT()
   const nav = useNavigate()
-  const { profile, targets, logs, plan, recipes, lang } = useStore()
+  const { profile, targets, logs, plan, recipes, lang, weights } = useStore()
   const setPlanWeek = useUI((s) => s.setPlanWeek)
   const now = today()
-  const r = useMemo(() => (profile && targets ? buildRecap(logs, now, targets, profile, plan, recipes) : null), [profile, targets, logs, now]) // eslint-disable-line react-hooks/exhaustive-deps
+  const r = useMemo(() => (profile && targets ? buildRecap(logs, now, targets, profile, plan, recipes, firstDay(weights, logs, recipes)) : null), [profile, targets, logs, now]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [i, setI] = useState(0)
   const [answers, setAnswers] = useState<Record<number, string>>({})
@@ -53,6 +56,26 @@ export default function WeekRecap() {
   const partner = householdLink(useFamily((s) => s.links))
   const [partnerTargets, setPartnerTargets] = useState<Macros | null>(null)
   useEffect(() => { if (partner) fetchTheirDay(partner.person.id, now).then((d) => setPartnerTargets(d.targets)).catch(() => {}) }, [partner?.person.id, now]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Share my week: the card is drawn as soon as the recap opens, because phones only open the share sheet straight after a tap.
+  const username = useFamily((s) => s.me?.username)
+  const [card, setCard] = useState<File | null>(null)
+  useEffect(() => {
+    if (!r) return
+    const rows = [
+      ...(r.proteinDays ? [{ label: t('wkShareProtein'), value: t('wkShareDaysN', { n: r.proteinDays }) }] : []),
+      ...(r.zoneDays ? [{ label: t('wkShareZone'), value: t('wkShareDaysN', { n: r.zoneDays }) }] : []),
+      ...(r.topMeal ? [{ label: t('wkGoTo'), value: r.topMeal.name }] : []),
+    ].slice(0, 3)
+    makeWeekCard({ range: `${fmt(r.days[0], lang, { day: 'numeric', month: 'short' })} – ${fmt(r.days[6], lang, { day: 'numeric', month: 'short' })}`, logged: r.logged,
+      dayLetters: r.days.map((d) => fmt(d, lang, { weekday: 'narrow' })), loggedDays: r.loggedDays, rows, username, t })
+      .then(setCard).catch(() => {})
+  }, [r, lang, username]) // eslint-disable-line react-hooks/exhaustive-deps
+  const share = async () => {
+    if (!card || !r) return
+    const res = await shareInviteCard(card, t(username ? 'wkShareText' : 'wkShareTextNoUser', { n: r.logged, username: username ?? '' }))
+    if (res === 'downloaded') toast(t('wkShareSaved'))
+  }
 
   if (!profile || !targets) return null
   if (!r) return <Navigate to="/" replace />
@@ -135,6 +158,9 @@ export default function WeekRecap() {
               </div>
             )}
             {r.proteinDays > 0 && <span className="wk-late wk-chip"><Icon name="sparkle" size={14} />{t(r.proteinDays === 1 ? 'wkProtein1' : 'wkProteinN', { n: r.proteinDays })}</span>}
+            <button className="wk-late wk-btn wk-press" disabled={!card} style={{ marginTop: 'auto', marginBottom: 8, background: 'transparent', color: '#D50042', border: '2px solid #D50042', opacity: card ? 1 : 0.5 }} onClick={share}>
+              <Icon name="share" size={20} />{t('wkShareMyWeek')}
+            </button>
           </div>
         )}
 
@@ -292,7 +318,7 @@ function QuizScreen({ quiz, answer, onAnswer, onMore, targets }: { quiz: Quiz; a
   const title = quiz.kind === 'zone'
     ? (right ? t('wkZoneRight', { n: quiz.inZone }) : t('wkZoneActually', { n: quiz.inZone }))
     : (right ? t('wkKnowYourself', { n: quiz.hit, t: quiz.logged }) : t(quiz.hit * 4 < quiz.logged ? 'wkNotQuite' : 'wkSoClose', { n: quiz.hit, t: quiz.logged }))
-  const detail = quiz.kind === 'fibre' ? t('wkFibreDetail', { n: quiz.avg })
+  const detail = quiz.kind === 'fibre' ? (quiz.line - quiz.avg <= 5 ? t('wkFibreDetail', { n: quiz.avg }) : t('wkFibreDetailGap', { n: quiz.avg, g: quiz.line - quiz.avg }))
     : quiz.kind === 'zone' ? (quiz.overDays.length ? t('wkOverOn', { days: quiz.overDays.map((d) => fmt(d, t.lang, { weekday: 'long' })).join(t.lang === 'pl' ? ' i ' : ' and ') }) : t('wkUnderNote'))
     : t('wkProteinDetail')
   const more = quiz.kind === 'fibre' ? t('wkMoreFibre') : quiz.kind === 'zone' ? t('wkStayZone') : t('wkMoreProtein', { meals: mealPl(quiz.meal).toLowerCase() })

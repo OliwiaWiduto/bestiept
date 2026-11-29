@@ -5,7 +5,7 @@ import type { Meal } from '../types'
 import { addDays, fmt, today } from '../lib/dates'
 import { foodArt } from '../lib/art'
 import { ownCopy, type LibRecipe } from '../lib/library'
-import { nudgesOf, weekRecap, type Habit, type MealTip } from '../lib/nudges'
+import { firstDay, nudgesOf, weekRecap, type Habit, type MealTip } from '../lib/nudges'
 import { Icon, toast } from './ui'
 
 /** Put a Bestie pick in the plan (her own copy, so shopping and logging work as usual). */
@@ -24,9 +24,9 @@ const sparkle = (bg: string, color: string) => (
 export function WeekBar() {
   const t = useT()
   const nav = useNavigate()
-  const { profile, targets, logs, setNudges } = useStore()
+  const { profile, targets, logs, weights, recipes, setNudges } = useStore()
   if (!profile || !targets) return null
-  const r = weekRecap(logs, today(), targets, profile.goal, profile.pace, nudgesOf(profile))
+  const r = weekRecap(logs, today(), targets, profile.goal, profile.pace, nudgesOf(profile), firstDay(weights, logs, recipes))
   if (!r) return null
   return (
     <button className="card" onClick={() => { setNudges({ weekSeen: r.start }); nav('/week') }}

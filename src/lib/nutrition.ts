@@ -47,14 +47,14 @@ export function suggestedGoalWeight(p: Profile): number {
 /** The weight at a BMI of 18.5: we don't suggest or accept a goal below it. */
 export const lowestHealthy = (p: Pick<Profile, 'heightCm'>) => Math.ceil(18.5 * (p.heightCm / 100) ** 2 * 2) / 2
 
-/** Daily targets from body details, rounded to friendly numbers. */
+/** Daily targets from body details, rounded to friendly numbers. Fibre: the NHS says adults should aim for 30g a day. */
 export function calcTargets(p: Profile): Macros {
   const kcal = calorieTarget(p)
   // Protein per kg: 1.6 keeping, 1.8 losing or gaining, 2.0 building muscle (research range 1.6–2.2)
   const protein = Math.round(p.weightKg * (p.goal === 'build' ? 2.0 : p.goal === 'maintain' ? 1.6 : 1.8))
   const fat = Math.round((kcal * 0.28) / 9)
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4))
-  return { kcal, protein, carbs, fat, fibre: p.sex === 'male' ? 30 : 25, sugar: Math.round((kcal * 0.1) / 4) }
+  return { kcal, protein, carbs, fat, fibre: 30, sugar: Math.round((kcal * 0.1) / 4) }
 }
 
 export function add(a: Macros, b: Macros): Macros {

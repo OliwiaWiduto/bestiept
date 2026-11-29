@@ -43,6 +43,9 @@ export default function App() {
   const uid = session?.user.id
 
   useEffect(() => { document.documentElement.lang = lang }, [lang])
+  // Fibre target moved from 25g to the NHS's 30g (29 Nov 2026): bump anyone still on the old default.
+  const oldFibre = useStore((s) => s.targets?.fibre === 25)
+  useEffect(() => { const t = useStore.getState().targets; if (oldFibre && t) useStore.getState().setTargets({ ...t, fibre: 30 }) }, [oldFibre])
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); if (data.session) refreshReminders(useStore.getState().lang) })

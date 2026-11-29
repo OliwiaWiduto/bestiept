@@ -146,13 +146,21 @@ export function habits(logs: LogEntry[], date: string, targets: Macros, goal: Pr
   return out
 }
 
+/** The first day she used the app: her first weight (saved at onboarding), log or recipe. */
+export function firstDay(weights: { date: string }[], logs: { date: string }[], recipes: { createdAt: number }[]): string | null {
+  const ds = [...weights.map((w) => w.date), ...logs.map((l) => l.date), ...recipes.filter((r) => r.createdAt).map((r) => toKey(new Date(r.createdAt)))]
+  return ds.length ? ds.reduce((a, b) => (a < b ? a : b)) : null
+}
+/** The weekly recap is for people who've been on the app for more than a week. */
+export const onAppAWeek = (first: string | null, date: string) => !!first && first <= addDays(date, -8)
+
 /** Sunday of the week containing k: her weeks start on Sunday. */
 export const sundayOf = (k: string) => { const d = fromKey(k); d.setDate(d.getDate() - d.getDay()); return toKey(d) }
 
 /** The "Your week" bar: shows from Sunday for the week just gone, and stays until she taps it. */
-export function weekRecap(logs: LogEntry[], date: string, targets: Macros, goal: Profile['goal'], pace: Profile['pace'], nudges: Nudges) {
+export function weekRecap(logs: LogEntry[], date: string, targets: Macros, goal: Profile['goal'], pace: Profile['pace'], nudges: Nudges, first: string | null) {
   const start = sundayOf(date)
-  if (nudges.weekSeen === start) return null
+  if (nudges.weekSeen === start || !onAppAWeek(first, date)) return null
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i - 7))
   const totals = days.map((d) => logs.filter((l) => l.date === d).reduce((a, l) => a + sumItems(l.items).kcal, 0))
   const logged = totals.filter((k) => k > 0).length

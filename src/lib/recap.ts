@@ -3,7 +3,7 @@ import { ZERO } from '../types'
 import { add, calorieZone, sumItems } from './nutrition'
 import { addDays, fromKey, weekStart } from './dates'
 import { LIBRARY, type LibRecipe } from './library'
-import { habits, nudgesOf, proteinShare, sundayOf, type Habit } from './nudges'
+import { habits, nudgesOf, onAppAWeek, proteinShare, sundayOf, type Habit } from './nudges'
 
 // "Your week on a plate": the weekly recap as tap-through screens.
 // A win first, then a quick quiz on her (at most) two biggest misses, each followed by ideas, then planning next week.
@@ -26,6 +26,8 @@ export type Recap = {
   loggedDays: boolean[]
   logged: number
   proteinDays: number
+  /** Fully logged days that landed in her calorie zone */
+  zoneDays: number
   topMeal: { name: string; count: number; protein: number; photo?: string; meal: Meal } | null
   quizzes: Quiz[]
   /** Monday of the week she's planning next */
@@ -38,7 +40,8 @@ function recentlyPlanned(plan: PlanItem[], recipes: Recipe[], from: string): Set
   return new Set(plan.filter((p) => p.date >= from).map((p) => lib.get(p.recipeId) ?? p.recipeId))
 }
 
-export function buildRecap(logs: LogEntry[], todayKey: string, targets: Macros, profile: Profile, plan: PlanItem[], recipes: Recipe[]): Recap | null {
+export function buildRecap(logs: LogEntry[], todayKey: string, targets: Macros, profile: Profile, plan: PlanItem[], recipes: Recipe[], first: string | null): Recap | null {
+  if (!onAppAWeek(first, todayKey)) return null
   const start = sundayOf(todayKey)
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i - 7))
   const per = days.map((d) => logs.filter((l) => l.date === d))
@@ -97,5 +100,6 @@ export function buildRecap(logs: LogEntry[], todayKey: string, targets: Macros, 
       quizzes.push({ kind: 'protein', meal, days, values: vals, line: h.line, hit, logged: n, correct: hit > n / 2 ? 'yes' : 'no', ideas })
     }
   }
-  return { start, days, loggedDays, logged, proteinDays, topMeal, quizzes, planStart }
+  const zoneDays = totals.filter((m, i) => full[i] && m.kcal >= zone[0] && m.kcal <= zone[1]).length
+  return { start, days, loggedDays, logged, proteinDays, zoneDays, topMeal, quizzes, planStart }
 }
