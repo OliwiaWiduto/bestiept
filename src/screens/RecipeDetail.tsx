@@ -7,12 +7,12 @@ import { useT } from '../i18n'
 import { ingredientText, siteName } from '../lib/util'
 import { usePhoto } from '../lib/sync'
 import { Icon, MacroGrid, PhotoButton, Sheet, Stepper, toast } from '../components/ui'
-import { foodArt } from '../lib/art'
+import { foodArt, isPhotoArt } from '../lib/art'
 import { equipmentIcon } from '../lib/equipment'
 import AddToPlanSheet from '../components/AddToPlanSheet'
 import MoveSheet from '../components/MoveSheet'
 import { fmt, today } from '../lib/dates'
-import { libById, libRecipe, ownCopy } from '../lib/library'
+import { isBusy, libById, libRecipe, ownCopy } from '../lib/library'
 import { localise } from '../lib/recipeLang'
 
 export default function RecipeDetail() {
@@ -35,7 +35,7 @@ export default function RecipeDetail() {
   const planned = plan.find((p) => p.id === params.get('plan'))
   const [moving, setMoving] = useState(false)
   const [planRecipe, setPlanRecipe] = useState<Recipe | null>(null)
-  const photo = usePhoto(r?.photo)
+  const ownPhoto = usePhoto(r?.photo)
   // Edit and delete live behind the cog (a step away, so they're not tapped by accident).
   const [menu, setMenu] = useState<null | 'menu' | 'delete'>(null)
   if (mine) return <Navigate to={`/recipes/${mine.id}?${params.toString()}`} replace />
@@ -59,6 +59,10 @@ export default function RecipeDetail() {
     toast(t('recipeDeleted'), { label: t('undo'), run: () => { saveRecipe(original); useStore.setState((st) => ({ plan: [...st.plan, ...was] })) } })
   }
   const isPick = !!lib || !!r.libId
+  const busy = isBusy(lib ?? libById(r.libId))
+  // Busy babe recipes come with a real photo; her own photo still wins.
+  const art = foodArt(r.title, r.category)
+  const photo = ownPhoto ?? (isPhotoArt(art) ? art : undefined)
   // Opened from a swap tip: what she ate vs this recipe.
   const swapP = params.get('swapP') !== null ? Number(params.get('swapP')) : null
 
@@ -68,7 +72,7 @@ export default function RecipeDetail() {
       <div className="recipe-layout">
       <div className="recipe-aside">
       <div className="hero-photo" role="img" aria-label={r.title} style={{ backgroundImage: photo ? `url(${photo})` : undefined }}>
-        {!photo && <img src={foodArt(r.title, r.category)} alt="" style={{ width: 170, height: 170 }} />}
+        {!photo && <img src={art} alt="" style={{ width: 170, height: 170 }} />}
         <button className="icon-btn" style={{ left: 24 }} aria-label={t('back')} onClick={() => nav(-1)}><Icon name="back" /></button>
         {!lib && <button className="icon-btn" style={{ right: 24 }} aria-label={t('recipeOptions')} onClick={() => setMenu('menu')}><Icon name="settings" /></button>}
         <button className="icon-btn" style={{ right: lib ? 24 : 80, color: 'var(--cherry)' }} aria-pressed={r.favourite} aria-label={r.favourite ? t('unfavourite') : t('favourite')} onClick={() => { if (lib) { const c = copy(); if (c) { toggleFavourite(c.id); toast(t('savedCopy')) } } else toggleFavourite(r.id) }}>
@@ -83,7 +87,7 @@ export default function RecipeDetail() {
       <div className="stack" style={{ marginTop: 4 }}>
         <div className="row" style={{ gap: 8 }}>
           <span className="chip" aria-pressed="true" style={{ height: 32 }}>{t(r.category)}</span>
-          {isPick && <span className="tag" style={{ background: 'var(--cherry-soft)', color: 'var(--ink)' }}>{t('bestiePicks')}</span>}
+          {isPick && <span className="tag" style={{ background: busy ? 'var(--butter-soft)' : 'var(--cherry-soft)', color: 'var(--ink)' }}>{t(busy ? 'busyBabe' : 'bestiePicks')}</span>}
           {r.source && siteName(r.source).href && (
             <a className="pen" href={siteName(r.source).href} target="_blank" rel="noreferrer" aria-label={t('openSource', { s: siteName(r.source).label })}><Icon name="link" size={18} /></a>
           )}

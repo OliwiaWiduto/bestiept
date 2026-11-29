@@ -2,7 +2,7 @@ import type { LogEntry, Macros, Meal, PlanItem, Profile, Recipe } from '../types
 import { ZERO } from '../types'
 import { add, calorieZone, sumItems } from './nutrition'
 import { addDays, fromKey, weekStart } from './dates'
-import { LIBRARY, type LibRecipe } from './library'
+import { PICKS, type LibRecipe } from './library'
 import { habits, nudgesOf, onAppAWeek, proteinShare, sundayOf, type Habit } from './nudges'
 
 // "Your week on a plate": the weekly recap as tap-through screens.
@@ -105,8 +105,8 @@ export function buildRecap(logs: LogEntry[], todayKey: string, targets: Macros, 
       const overDays = days.filter((_, i) => vals[i] !== null && vals[i]! > zone[1])
       // The day she most often went over gets a dinner that fits, and a lighter treat for the craving.
       const day = dateFor(overDays.at(-1) ?? days[6])
-      const dinner = weekShuffle(LIBRARY.filter((l) => l.category === 'dinner' && l.nutrition.kcal <= targets.kcal * 0.38 && l.nutrition.protein >= proteinShare(targets) * 0.9 && fresh(l)), (l) => l.id, seed)[0]
-      const treat = (h.kind === 'snack' ? h.swaps.filter(fresh) : weekShuffle(LIBRARY.filter((l) => l.category === 'snack' && l.feel === 'sweet' && l.nutrition.kcal <= 240 && fresh(l)), (l) => l.id, seed))[0]
+      const dinner = weekShuffle(PICKS.filter((l) => l.category === 'dinner' && l.nutrition.kcal <= targets.kcal * 0.38 && l.nutrition.protein >= proteinShare(targets) * 0.9 && fresh(l)), (l) => l.id, seed)[0]
+      const treat = (h.kind === 'snack' ? h.swaps.filter(fresh) : weekShuffle(PICKS.filter((l) => l.category === 'snack' && l.feel === 'sweet' && l.nutrition.kcal <= 240 && fresh(l)), (l) => l.id, seed))[0]
       const ideas: Idea[] = [...(dinner ? [{ lib: dinner, date: day, meal: 'dinner' as Meal, why: 'dinnerOn' as const }] : []), ...(treat ? [{ lib: treat, date: day, meal: 'snack' as Meal, why: 'treat' as const }] : [])]
       quizzes.push({ kind: 'zone', days, values: vals, zone, inZone, logged: fullN, overDays, correct: inZone <= 2 ? '0-2' : inZone <= 4 ? '3-4' : '5-7', ideas })
     } else if (h.kind === 'protein' && !quizzes.some((q) => q.kind === 'protein')) {

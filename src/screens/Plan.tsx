@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
 import { useRecipes, withoutFriendsPicks } from '../lib/recipeLang'
@@ -12,9 +12,8 @@ import { Avatar, CoachTip, Icon, Sheet, Stepper, Thumb, toast } from '../compone
 import { householdLink, useFamily } from '../lib/family'
 import AddToPlanSheet from '../components/AddToPlanSheet'
 import { isLow, MAIN } from '../lib/nudges'
-import { LIBRARY, ownCopy } from '../lib/library'
+import { BUSY, PICKS, ownCopy, type LibRecipe } from '../lib/library'
 import { localise } from '../lib/recipeLang'
-import { foodArt } from '../lib/art'
 
 export default function Plan() {
   const t = useT()
@@ -286,9 +285,11 @@ function RecipePicker({ open, meal, days, onClose, onPick }: { open: boolean; me
   // Bestie picks come first (the ones she hasn't got a copy of yet), highest protein first.
   const own = useStore((s) => s.recipes)
   const lang = useStore((s) => s.lang)
-  const picks = LIBRARY.filter((l) => !own.some((r) => r.libId === l.id && !r.ownerId))
+  const ours = (list: LibRecipe[], n: number) => list.filter((l) => !own.some((r) => r.libId === l.id && !r.ownerId))
     .filter((l) => (cat === 'all' || l.category === cat) && (!query || l[lang].title.toLowerCase().includes(query)))
-    .sort((a, b) => b.nutrition.protein - a.nutrition.protein).slice(0, query ? 10 : 5)
+    .sort((a, b) => b.nutrition.protein - a.nutrition.protein).slice(0, query ? 10 : n)
+  const picks = ours(PICKS, 5)
+  const busy = ours(BUSY, 3)
   const pickLib = (id: string) => { const s = useStore.getState(); const c = ownCopy(id, s.recipes, lang, s.saveRecipe); if (c) onPick(localise(c, lang)) }
   const row = (r: Recipe) => (
     <button key={r.id} className="meal-row" onClick={() => onPick(r)}>
@@ -306,16 +307,16 @@ function RecipePicker({ open, meal, days, onClose, onPick }: { open: boolean; me
         <button className="chip" aria-pressed={cat === 'all'} onClick={() => setCat('all')}>{t('all')}</button>
         {MEALS.map((m) => <button key={m} className="chip" aria-pressed={cat === m} onClick={() => setCat(m)}>{t(m)}</button>)}
       </div>
-      {recipes.length > 0 && !recent.length && !rest.length && !picks.length && <p className="muted" style={{ margin: 0 }}>{t('noRecipeMatch')}</p>}
-      {picks.length > 0 && <><span className="label">{t('bestiePicks')}</span>{picks.map((l) => (
+      {recipes.length > 0 && !recent.length && !rest.length && !picks.length && !busy.length && <p className="muted" style={{ margin: 0 }}>{t('noRecipeMatch')}</p>}
+      {([['bestiePicks', picks], ['busyBabe', busy]] as const).map(([label, list]) => list.length > 0 && <Fragment key={label}><span className="label">{t(label)}</span>{list.map((l) => (
         <button key={l.id} className="meal-row" onClick={() => pickLib(l.id)}>
-          <span className="thumb" style={{ width: 48, height: 48, borderRadius: 14 }}><img src={foodArt(l.en.title, l.category)} alt="" style={{ width: 40, height: 40 }} /></span>
+          <Thumb size={48} cat={l.category} name={l.en.title} />
           <span className="grow stack" style={{ gap: 2, minWidth: 0 }}>
             <span style={{ fontWeight: 600 }}>{l[lang].title}</span>
             <span className="caption">{l.nutrition.kcal} {t('kcal')} · {l.nutrition.protein}g {t('protein').toLowerCase()} · {t('minutes', { n: l.handsOn })}</span>
           </span>
         </button>
-      ))}</>}
+      ))}</Fragment>)}
       {recent.length > 0 && <><span className="label">{t('pickedBefore')}</span>{recent.map(row)}</>}
       {rest.length > 0 && <><span className="label">{query ? t('results') : t('healthiestFirst')}</span>{rest.map(row)}</>}
     </Sheet>

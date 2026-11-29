@@ -16,6 +16,10 @@ const tests: [string, number, number][] = [
  ['red onion',30,45],['soy sauce',40,80],['sesame oil',880,900],['olive oil',880,900],['honey',280,330],['peppercorns',-1,600],
  ['popcorn',-1,-1],['sweetcorn',60,130],['salted peanuts',-1,-1],['salmon fillet',150,240],['tofu',70,150],['feta',250,280],
  ['basmati rice',340,370],['orzo',340,370],['spaghetti',340,370],['plain flour',330,370],['rolled oats',350,400],['banana',80,100],
+ // Busy babe shortcuts, and "kawałki" (pieces) is not coffee (kawa)
+ ['kawałki kurczaka',100,220],['kawa rozpuszczalna',0,10],['high-protein wrap',240,300],['tortilla proteinowa',240,300],['wholemeal wrap',260,320],
+ ['reduced-sugar baked beans',50,90],['chunky cod fish fingers',170,240],['strawberry high-protein yogurt',50,90],['roast chicken',130,180],
+ ['ready-to-wok noodles',130,180],['peri-peri sauce',20,120],['łagodna salsa',20,60],['humus light',180,260],['gotowe puree ziemniaczane',70,130],
 ]
 let bad = 0
 for (const [n, lo, hi] of tests) {
@@ -33,6 +37,7 @@ const grams: [string, number, number][] = [
   ['2 tablespoons olive oil', 25, 35], ['1 teaspoon salt', 4, 6], ['8 oz cream cheese', 220, 235], ['1 lb chicken thighs', 440, 470], ['2-3 garlic cloves', 10, 15],
   ['1 1/2 cups flour', 170, 200], ['1 cup rolled oats', 80, 100], ['1 cup milk', 230, 250], ['2 cups spinach', 50, 70], ['1 eggplant', 250, 350], ['3 spring onions', 30, 60],
   ['1 onion', 120, 180], ['2 x 400g tins chickpeas', 800, 800], ['2 eggs', 90, 110], ['1 stick butter', 110, 116], ['2 szklanki mąki', 240, 260], ['3 łyżek oliwy', 40, 50],
+  ['4 lean chicken sausages', 180, 220], ['4 paluszki rybne', 100, 140],
 ]
 let badG = 0
 for (const [l, lo, hi] of grams) { const g = ingredientGrams(parseIngredient(l)); if (g < lo || g > hi) { badG++; console.log('BAD grams', l, '->', g) } }
@@ -53,7 +58,7 @@ const words: [string, 'en' | 'pl', string][] = [['milk', 'pl', 'mleko'], ['Spark
 const wrong = words.filter(([w, l, want]) => dictTranslate(w, l) !== want).map(([w, l, want]) => `${w}→${l}: ${dictTranslate(w, l)} (want ${want})`)
 if (wrong.length) { console.log('FAILED dictionary', wrong); process.exit(1) } else console.log('ok', words.length, 'dictionary words')
 
-// Bestie picks: every ingredient is in our food data (in both languages), and the stored numbers match it.
+// Bestie picks and Busy babe: every ingredient is in our food data (in both languages), and the stored numbers match it.
 import { LIBRARY } from '../src/lib/library'
 import { libNutrition } from './libNutrition'
 const libBad: string[] = []
@@ -67,7 +72,7 @@ for (const l of LIBRARY) {
   }
   if (l.handsOn > 15) libBad.push(`${l.id}: more than 15 minutes hands-on`)
 }
-if (libBad.length) { console.log('FAILED Bestie picks', libBad); process.exit(1) } else console.log('ok', LIBRARY.length, 'Bestie picks')
+if (libBad.length) { console.log('FAILED Bestie picks / Busy babe', libBad); process.exit(1) } else console.log('ok', LIBRARY.length, 'Bestie picks and Busy babe recipes')
 
 // Cooking mode: each step shows only the ingredients it uses (whole words, not "sweet" = sweet chilli or "sprinkle" = spring onions).
 import { stepIngredients } from '../src/lib/stepIngredients'

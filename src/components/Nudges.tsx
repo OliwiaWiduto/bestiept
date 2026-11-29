@@ -3,7 +3,7 @@ import { useStore } from '../store'
 import { useT } from '../i18n'
 import type { Meal } from '../types'
 import { addDays, fmt, today } from '../lib/dates'
-import { foodArt } from '../lib/art'
+import { foodArt, isPhotoArt } from '../lib/art'
 import { ownCopy, type LibRecipe } from '../lib/library'
 import { firstDay, nudgesOf, weekRecap, type Habit, type MealTip } from '../lib/nudges'
 import { Icon, toast } from './ui'
@@ -85,9 +85,11 @@ export function PickCard({ l, width }: { l: LibRecipe; width?: number }) {
   const t = useT()
   const nav = useNavigate()
   const lang = useStore((s) => s.lang)
+  const art = foodArt(l.en.title, l.category)
+  const photo = isPhotoArt(art)
   return (
     <button onClick={() => nav(`/recipes/${l.id}`)} style={{ width, flex: width ? 'none' : undefined, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, background: 'none', border: 'none', padding: 0, textAlign: 'left', font: 'inherit', color: 'inherit' }}>
-      <span className="thumb" style={{ width: '100%', height: width ? width * 0.8 : 84, borderRadius: 18 }}><img src={foodArt(l.en.title, l.category)} alt="" style={{ width: '82%', maxWidth: 120, height: 'auto' }} /></span>
+      <span className="thumb" style={{ width: '100%', height: width ? width * 0.8 : 84, borderRadius: 18, backgroundImage: photo ? `url(${art})` : undefined }}>{!photo && <img src={art} alt="" style={{ width: '82%', maxWidth: 120, height: 'auto' }} />}</span>
       <span style={{ fontSize: 13, lineHeight: '17px', fontWeight: 600 }}>{l[lang].title}</span>
       <span className="caption">{t('proteinShort', { n: l.nutrition.protein })} · {t('minutes', { n: l.handsOn })}</span>
     </button>

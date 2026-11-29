@@ -2,7 +2,7 @@ import type { LogEntry, Macros, Meal, Profile } from '../types'
 import { ZERO } from '../types'
 import { add, calorieZone, sumItems } from './nutrition'
 import { addDays, fromKey, toKey } from './dates'
-import { LIBRARY, libById, type LibRecipe } from './library'
+import { PICKS, libById, type LibRecipe } from './library'
 
 // Healthy choices: kind, specific nudges built on what she already logs. No AI, so they cost nothing.
 // A main meal is "light on protein" under 70% of its share of the day's protein (a quarter each).
@@ -55,7 +55,7 @@ export function swapsFor(meal: Meal, eaten: Pick<LogEntry, 'name' | 'items'>[], 
   const text = textOf(eaten)
   const got = eaten.reduce((a, e) => add(a, sumItems(e.items)), { ...ZERO })
   const typed = TYPES.filter((t) => t.re.test(text)).flatMap((t) => t.swaps)
-  const sameMeal = LIBRARY.filter((l) => l.category === meal).sort((a, b) => b.nutrition.protein / b.nutrition.kcal - a.nutrition.protein / a.nutrition.kcal)
+  const sameMeal = PICKS.filter((l) => l.category === meal).sort((a, b) => b.nutrition.protein / b.nutrition.kcal - a.nutrition.protein / a.nutrition.kcal)
   const order = [...new Set([...typed.map(libById).filter((l): l is LibRecipe => !!l && l.category === meal), ...sameMeal])]
   return order.filter((l) => {
     const when = opts.dismissed?.[l.id]
@@ -137,7 +137,7 @@ export function habits(logs: LogEntry[], date: string, targets: Macros, goal: Pr
     const text = textOf([last])
     const savoury = /crisps|chips|popcorn|chipsy|paluszk|pretzel|precl|nachos|cheese|ser\b/.test(text)
     const typed = TYPES.filter((t) => t.re.test(text)).flatMap((t) => t.swaps)
-    const lighter = [...new Set([...typed.map(libById), ...LIBRARY])]
+    const lighter = [...new Set([...typed.map(libById), ...PICKS])]
       .filter((l): l is LibRecipe => !!l && l.category === 'snack' && l.nutrition.kcal <= k * 0.6 && l.feel === (savoury ? 'savoury' : 'sweet'))
       .filter((l) => { const w = nudges.dismissed?.[l.id]; return !w || addDays(w, 14) <= date })
     const values = days.map((d) => { const s = logs.filter((l) => l.date === d && l.meal === 'snack'); return s.length ? Math.round(s.reduce((a, l) => a + sumItems(l.items).kcal, 0)) : null })

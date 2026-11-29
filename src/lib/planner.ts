@@ -1,6 +1,6 @@
 import type { Lang, Macros, Meal, PlanItem, Recipe } from '../types'
 import { addDays } from './dates'
-import { LIBRARY, ownCopy, type LibRecipe } from './library'
+import { LIBRARY, isBusy, libById, ownCopy, type LibRecipe } from './library'
 import { proteinShare } from './nudges'
 import { weekShuffle } from './recap'
 
@@ -52,7 +52,7 @@ const highProtein = (c: Cand) => c.n.protein >= (c.category === 'snack' ? 10 : 2
 function moodOk(c: Cand, mood: Mood): boolean {
   if (mood === 'protein') return highProtein(c)
   if (mood === 'quick') return c.quick
-  if (mood === 'picks') return !!c.lib || !!c.recipe?.libId
+  if (mood === 'picks') return c.lib ? !isBusy(c.lib) : !!c.recipe?.libId && !isBusy(libById(c.recipe.libId))
   return CUISINES.find((x) => x.id === mood)!.re.test(c.text)
 }
 

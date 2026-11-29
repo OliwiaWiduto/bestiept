@@ -174,6 +174,7 @@ const en = {
   wkCook: 'Cook', wkSwapInPlan: 'Not feeling something? Swap it anytime in Plan.', wkSeeMyPlan: 'See my plan',
   obPushEyebrow: 'Gentle nudges', obPushTitle: 'Can we give you a little nudge?', obPushBody: 'Only when it actually helps. No spam, ever.', obPushPlanT: 'Plan your week', obPushPlan: 'At the time you usually plan, if your week is still empty', obPushShopT: 'Shopping day', obPushShop: 'When you usually shop, if your list isn’t done yet', obPushDinnerT: 'What’s for dinner', obPushDinner: 'Late afternoon, when you’ve planned a dinner', obPushLogT: 'Log your meals', obPushLog: 'Only if you’ve been logging and forgot today', obPushPromise: 'Never after 9pm. No ads. Turn them off any time in Settings.', obPushLater: 'Maybe later',
   recipeOptions: 'Recipe options', delTitle: 'Delete this recipe?', delBody: 'This deletes {name} from your recipes for good, not just from your plan.', delInPlan1: 'It’s in your plan once. It would come out of there too.', delInPlanN: 'It’s in your plan {n} times. It would come out of there too.', delJustPlan: 'Just remove it from my plan', delAnyway: 'Delete recipe', delKeep: 'Keep it',
+  busyBabe: 'Busy babe', busyBabeSub: 'No cooking, just heat and assemble',
   weight: 'Weight', logToday: 'Log today', seeTrends: 'See trends', prevDay: 'Previous day', nextDay: 'Next day', backToToday: 'Back to today',
   weightDown: 'Down {n} this week', weightUp: 'Up {n} this week', weightSame: 'Same as last week', weightNone: 'Log your first weigh-in',
 
@@ -415,6 +416,7 @@ const pl: Dict = {
   wkCook: 'Gotuj', wkSwapInPlan: 'Coś Ci nie pasuje? Zmień to w każdej chwili w Planie.', wkSeeMyPlan: 'Zobacz mój plan',
   obPushEyebrow: 'Delikatne przypomnienia', obPushTitle: 'Możemy czasem Ci przypomnieć?', obPushBody: 'Tylko wtedy, gdy to naprawdę pomaga. Zero spamu.', obPushPlanT: 'Plan tygodnia', obPushPlan: 'O porze, kiedy zwykle planujesz, jeśli tydzień jest jeszcze pusty', obPushShopT: 'Dzień zakupów', obPushShop: 'Kiedy zwykle robisz zakupy, jeśli lista nie jest jeszcze odhaczona', obPushDinnerT: 'Co na kolację', obPushDinner: 'Późnym popołudniem, gdy masz zaplanowaną kolację', obPushLogT: 'Zapisz posiłki', obPushLog: 'Tylko jeśli zapisujesz posiłki, a dziś zapomniałaś', obPushPromise: 'Nigdy po 21:00. Bez reklam. Wyłączysz je w każdej chwili w Ustawieniach.', obPushLater: 'Może później',
   recipeOptions: 'Opcje przepisu', delTitle: 'Usunąć ten przepis?', delBody: 'To usunie {name} z Twoich przepisów na dobre, nie tylko z planu.', delInPlan1: 'Masz go raz w planie. Zniknie też stamtąd.', delInPlanN: 'Masz go w planie {n} razy. Zniknie też stamtąd.', delJustPlan: 'Usuń tylko z planu', delAnyway: 'Usuń przepis', delKeep: 'Zostaw',
+  busyBabe: 'Busy babe', busyBabeSub: 'Bez gotowania: tylko podgrzej i złóż',
   weight: 'Waga', logToday: 'Zapisz dziś', seeTrends: 'Zobacz trendy', prevDay: 'Poprzedni dzień', nextDay: 'Następny dzień', backToToday: 'Wróć do dziś',
   weightDown: 'Mniej o {n} w tym tygodniu', weightUp: 'Więcej o {n} w tym tygodniu', weightSame: 'Tak samo jak w zeszłym tygodniu', weightNone: 'Zapisz swoje pierwsze ważenie',
 

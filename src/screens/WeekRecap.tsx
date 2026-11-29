@@ -72,7 +72,7 @@ export default function WeekRecap() {
     const quip = food ? t(`wkQ_${food}` as TKey) : sh.meal ? quips[(sh.meal.name.length + r.logged) % quips.length] : t('wkQ_variety', { n: sh.distinct })
     const count = sh.meal ? t('wkShareCount', { meal: mealName, n: sh.meal.count }) : food && sh.food ? t('wkShareFoodCount', { n: sh.food.count }) : undefined
     const chips = [r.proteinDays ? t('wkShareProteinChip', { n: r.proteinDays }) : '', r.zoneDays ? t('wkShareZoneChip', { n: r.zoneDays }) : ''].filter(Boolean)
-    const art = sh.meal ? (r.topMeal?.photo ? foodArt(sh.meal.name, sh.meal.meal) : foodArt(sh.meal.name, sh.meal.meal)) : food ? foodArt(food) : '/icons/dish-cutlery.png'
+    const art = sh.meal ? foodArt(sh.meal.name, sh.meal.meal, true) : food ? foodArt(food, undefined, true) : '/icons/dish-cutlery.png'
     makeWeekCard({ range: `${fmt(r.days[0], lang, { day: 'numeric', month: 'short' })} – ${fmt(r.days[6], lang, { day: 'numeric', month: 'short' })}`,
       persona, count, quip, chips, art, eyebrow: t('wkShareTitle'), footer: username ? `@${username} · BestiePT` : 'BestiePT' })
       .then(setCard).catch(() => {})

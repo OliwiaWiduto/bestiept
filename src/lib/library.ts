@@ -1,5 +1,6 @@
 import type { Lang, Macros, Meal, Recipe, RecipeText } from '../types'
 import { parseIngredient, uid } from './util'
+import { BUSY_BABE } from './busyBabe'
 
 // Bestie picks: our own high-protein recipes, quick and simple (10–15 minutes of hands-on time at most;
 // oven or fridge time can be longer). They ship with the app, in English and Polish, and nobody has to save them.
@@ -9,6 +10,8 @@ export type Feel = 'sweet' | 'savoury'
 type Text = { title: string; ingredients: string[]; steps: string[]; equipment: string[] }
 export type LibRecipe = {
   id: string
+  /** Which collection it's in: Bestie picks (not set) or Busy babe (no-cook shortcuts, with a photo) */
+  collection?: 'busy'
   category: Meal
   servings: number
   /** Total time, oven or fridge included */
@@ -23,7 +26,8 @@ export type LibRecipe = {
 
 const n = (kcal: number, protein: number, carbs: number, fat: number, fibre: number, sugar: number): Macros => ({ kcal, protein, carbs, fat, fibre, sugar })
 
-export const LIBRARY: LibRecipe[] = [
+/** Bestie picks */
+export const PICKS: LibRecipe[] = [
   // Breakfast
   {
     id: 'bp-choc-oats', category: 'breakfast', servings: 1, minutes: 5, handsOn: 5, feel: 'sweet', nutrition: n(410, 40, 51, 8, 9, 15),
@@ -420,11 +424,20 @@ export const LIBRARY: LibRecipe[] = [
   },
 ]
 
+/** Busy babe: supermarket shortcuts you just heat and put together */
+export const BUSY: LibRecipe[] = BUSY_BABE
+/** Everything we ship: Bestie picks, then Busy babe */
+export const LIBRARY: LibRecipe[] = [...PICKS, ...BUSY]
+export const isBusy = (l: LibRecipe | undefined) => l?.collection === 'busy'
+
 export const libById = (id: string | undefined) => LIBRARY.find((r) => r.id === id)
 
-/** Each Bestie pick has its own illustration of the finished dish, found by its title in either language. */
-const BY_TITLE = new Map(LIBRARY.flatMap((l) => [[l.en.title.toLowerCase(), l.id], [l.pl.title.toLowerCase(), l.id]]))
-export const libArt = (title?: string) => { const id = title && BY_TITLE.get(title.trim().toLowerCase()); return id ? `/icons/bp/${id}.webp` : null }
+/** Each Bestie pick has its own illustration of the finished dish, and each Busy babe recipe a photo, found by title in either language. */
+const BY_TITLE = new Map(LIBRARY.flatMap((l) => [[l.en.title.toLowerCase(), l], [l.pl.title.toLowerCase(), l]]))
+export const libArt = (title?: string) => {
+  const l = title && BY_TITLE.get(title.trim().toLowerCase())
+  return !l ? null : isBusy(l) ? `/photos/busy/${l.id}.webp` : `/icons/bp/${l.id}.webp`
+}
 
 const asText = (t: Text, orig: Text): RecipeText => ({
   title: t.title,

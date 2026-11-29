@@ -29,9 +29,13 @@ const POOL: Record<string, string[]> = {
 
 const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) }
 
-export function foodArt(name?: string, cat?: string): string {
+/** Busy babe recipes have real photos (shown filling the thumbnail), not drawings. */
+export const isPhotoArt = (src: string) => src.startsWith('/photos/')
+
+/** `drawn`: only our drawings (for places a photo would look odd, like the share card). */
+export function foodArt(name?: string, cat?: string, drawn = false): string {
   const own = libArt(name)
-  if (own) return own
+  if (own && !(drawn && isPhotoArt(own))) return own
   const n = (name ?? '').toLowerCase()
   const hit = n && DISH.find(([re]) => re.test(n))
   if (hit) return `/icons/${hit[1]}.png`

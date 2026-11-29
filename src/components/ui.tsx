@@ -3,7 +3,7 @@ import { fileToDataUrl, toNum } from '../lib/util'
 import { usePhoto } from '../lib/sync'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useT } from '../i18n'
-import { foodArt } from '../lib/art'
+import { foodArt, isPhotoArt } from '../lib/art'
 import { useStore } from '../store'
 import { useLocation } from 'react-router-dom'
 import { useUI } from '../ui-state'
@@ -219,10 +219,12 @@ export function BackButton({ to }: { to?: string }) {
 
 
 export function Thumb({ photo: src, size = 56, cat, name }: { photo?: string; size?: number; cat?: string; name?: string }) {
-  const photo = usePhoto(src)
+  const own = usePhoto(src)
+  const art = foodArt(name, cat)
+  const photo = own ?? (isPhotoArt(art) ? art : undefined)
   return (
     <div className="thumb" aria-hidden="true" style={{ width: size, height: size, backgroundImage: photo ? `url(${photo})` : undefined }}>
-      {!photo && <img src={foodArt(name, cat)} alt="" style={{ width: '78%', height: '78%', objectFit: 'contain' }} />}
+      {!photo && <img src={art} alt="" style={{ width: '78%', height: '78%', objectFit: 'contain' }} />}
     </div>
   )
 }

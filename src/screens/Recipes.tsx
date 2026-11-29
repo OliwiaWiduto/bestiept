@@ -7,12 +7,12 @@ import { MEALS, type Meal, type Recipe } from '../types'
 import { usePhoto } from '../lib/sync'
 import { CoachTip, Icon, toast } from '../components/ui'
 import { missingSamples } from '../lib/samples'
-import { foodArt } from '../lib/art'
+import { foodArt, isPhotoArt } from '../lib/art'
 import { personName, useFamily } from '../lib/family'
-import { LIBRARY, libRecipe } from '../lib/library'
+import { BUSY, PICKS, libRecipe, type LibRecipe } from '../lib/library'
 import { PickCard } from '../components/Nudges'
 
-type Filter = 'all' | 'picks' | 'fav' | 'protein' | Meal
+type Filter = 'all' | 'picks' | 'busy' | 'fav' | 'protein' | Meal
 
 // One serving: at least 20g protein (10g for snacks) and at least 25% of calories from protein.
 function highProtein(r: Recipe) {
@@ -36,14 +36,16 @@ export default function Recipes() {
   const setFilter = (f: Filter) => setParams(f === 'all' ? {} : { f }, { replace: true })
   const [q, setQ] = useState('')
 
-  const picks = useMemo(() => LIBRARY.map((l) => libRecipe(l, lang)), [lang])
+  const picks = useMemo(() => PICKS.map((l) => libRecipe(l, lang)), [lang])
+  const busy = useMemo(() => BUSY.map((l) => libRecipe(l, lang)), [lang])
+  const ours = filter === 'picks' || filter === 'busy'
   const list = useMemo(() => {
     const query = q.trim().toLowerCase()
-    return (filter === 'picks' ? picks : withoutFriendsPicks(recipes))
-      .filter((r) => filter === 'all' || filter === 'picks' || (filter === 'fav' ? r.favourite : filter === 'protein' ? highProtein(r) : r.category === filter))
+    return (filter === 'picks' ? picks : filter === 'busy' ? busy : withoutFriendsPicks(recipes))
+      .filter((r) => filter === 'all' || ours || (filter === 'fav' ? r.favourite : filter === 'protein' ? highProtein(r) : r.category === filter))
       .filter((r) => !query || r.title.toLowerCase().includes(query) || r.ingredients.some((i) => i.name.toLowerCase().includes(query)))
-      .sort((a, b) => filter === 'picks' ? 0 : b.createdAt - a.createdAt)
-  }, [recipes, picks, filter, q])
+      .sort((a, b) => ours ? 0 : b.createdAt - a.createdAt)
+  }, [recipes, picks, busy, filter, ours, q])
 
   return (
     <main className="screen wide">
@@ -64,6 +66,7 @@ export default function Recipes() {
       <div className="chips scroll" role="group" aria-label="Filter">
         <button className="chip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>{t('all')}</button>
         <button className="chip" aria-pressed={filter === 'picks'} onClick={() => setFilter('picks')}>{t('bestiePicks')}</button>
+        <button className="chip" aria-pressed={filter === 'busy'} onClick={() => setFilter('busy')}>{t('busyBabe')}</button>
         <button className="chip" aria-pressed={filter === 'fav'} onClick={() => setFilter('fav')}><Icon name="heart" size={14} fill />&nbsp;{t('favourites')}</button>
         <button className="chip" aria-pressed={filter === 'protein'} onClick={() => setFilter('protein')}>{t('highProtein')}</button>
         {MEALS.map((m) => <button key={m} className="chip" aria-pressed={filter === m} onClick={() => setFilter(m)}>{t(m)}</button>)}
@@ -71,20 +74,15 @@ export default function Recipes() {
 
       {filter === 'all' && !q.trim() && (
         <section className="stack" style={{ gap: 10 }}>
-          <div className="between" style={{ alignItems: 'baseline' }}>
-            <h2 className="heading">{t('bestiePicks')}</h2>
-            <button className="link-btn" onClick={() => setFilter('picks')}>{t('seeAllN', { n: LIBRARY.length })}</button>
-          </div>
-          <span className="caption" style={{ marginTop: -6 }}>{t('bestiePicksSub')}</span>
-          <div className="row picks-row" style={{ gap: 12, overflowX: 'auto', alignItems: 'flex-start', scrollbarWidth: 'none' }}>
-            {LIBRARY.map((l) => <PickCard key={l.id} l={l} width={132} />)}
-          </div>
+          <Shelf title={t('bestiePicks')} sub={t('bestiePicksSub')} items={PICKS} onAll={() => setFilter('picks')} />
+          <Shelf title={t('busyBabe')} sub={t('busyBabeSub')} items={BUSY} onAll={() => setFilter('busy')} />
           {list.length > 0 && <h2 className="heading" style={{ paddingTop: 6 }}>{t('yourRecipes')}</h2>}
         </section>
       )}
       {filter === 'picks' && <span className="caption">{t('bestiePicksSub')}</span>}
+      {filter === 'busy' && <span className="caption">{t('busyBabeSub')}</span>}
 
-      {list.length === 0 && filter !== 'picks' && (
+      {list.length === 0 && !ours && (
         <div className="empty">
           <img src="/icons/cat-cupboard.png" alt="" />
           <p style={{ margin: 0 }}>{t('emptyRecipes')}</p>
@@ -106,15 +104,34 @@ export default function Recipes() {
   )
 }
 
+/** One of our collections as a row she swipes through, with "See all" opening the full list. */
+function Shelf({ title, sub, items, onAll }: { title: string; sub: string; items: LibRecipe[]; onAll: () => void }) {
+  const t = useT()
+  return (
+    <>
+      <div className="between" style={{ alignItems: 'baseline' }}>
+        <h2 className="heading">{title}</h2>
+        <button className="link-btn" onClick={onAll}>{t('seeAllN', { n: items.length })}</button>
+      </div>
+      <span className="caption" style={{ marginTop: -6 }}>{sub}</span>
+      <div className="row picks-row" style={{ gap: 12, overflowX: 'auto', alignItems: 'flex-start', scrollbarWidth: 'none', marginBottom: 8 }}>
+        {items.map((l) => <PickCard key={l.id} l={l} width={132} />)}
+      </div>
+    </>
+  )
+}
+
 function RecipeCard({ r, onOpen }: { r: Recipe; onOpen: () => void }) {
   const t = useT()
   useFamily((s) => s.links) // re-render when names load
-  const photo = usePhoto(r.photo)
+  const own = usePhoto(r.photo)
+  const art = foodArt(r.title, r.category)
+  const photo = own ?? (isPhotoArt(art) ? art : undefined)
   return (
     <button onClick={onOpen} className="card" style={{ padding: 10, border: 'none', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ position: 'relative' }}>
         <div className="thumb" style={{ width: '100%', height: 130, borderRadius: 20, backgroundImage: photo ? `url(${photo})` : undefined }}>
-          {!photo && <img src={foodArt(r.title, r.category)} alt="" style={{ width: 96, height: 96 }} />}
+          {!photo && <img src={art} alt="" style={{ width: 96, height: 96 }} />}
         </div>
         {r.favourite && <span style={{ position: 'absolute', top: 8, right: 8, width: 30, height: 30, borderRadius: 999, background: 'var(--surface-raised)', color: 'var(--cherry)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="heart" size={16} fill /></span>}
       </div>
