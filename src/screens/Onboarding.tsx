@@ -8,6 +8,7 @@ import { addDays, fmt, today } from '../lib/dates'
 import { sampleRecipes } from '../lib/samples'
 import { DEFAULT_STAPLES, DEFAULT_STAPLES_PL } from '../lib/shopping'
 import { canPromptInstall, isInstalled, isIos, openInBrowserUrl, promptInstall, whereOpen } from '../lib/install'
+import { needsInstallForPush, pushPermission, turnOnReminders } from '../lib/push'
 import { Icon, NumberField, Stepper } from '../components/ui'
 import { HeightField, UnitsToggle, WeightField } from '../components/BodyFields'
 
@@ -22,7 +23,13 @@ export default function Onboarding() {
   const [step, setStep] = useState(0)
   const [where] = useState(() => (isInstalled() ? 'desktop' : whereOpen()))
   const showHome = where !== 'desktop'
-  const last = showHome ? 8 : 7
+  // Reminders: asked here only where the phone can say yes right now. On an iPhone in Safari it can't
+  // (only once BestiePT is on the home screen), so the card on Today asks her then instead.
+  const [showPush] = useState(() => pushPermission() === 'default' && !needsInstallForPush())
+  const PUSH = showPush ? 8 : -1
+  const HOME = showPush ? 9 : 8
+  const last = showHome ? HOME : showPush ? PUSH : 7
+  const [askingPush, setAskingPush] = useState(false)
   // The goal weight and pace step only applies to losing or gaining.
   const next = () => setStep(step === 3 && p.goal === 'maintain' ? 5 : step + 1)
   const prev = () => setStep(step === 5 && p.goal === 'maintain' ? 3 : step - 1)
@@ -43,7 +50,7 @@ export default function Onboarding() {
   const goalOk = p.goal === 'maintain' || (building ? p.strength !== undefined : Number.isFinite(goalKg) && (p.goal === 'lose' ? goalKg < p.weightKg && goalKg >= lowestHealthy(p) : goalKg > p.weightKg))
   const weeks = goalOk ? weeksToGoal({ ...p, goalWeightKg: goalKg }) : null
 
-  const valid = [p.name.trim().length > 0, p.age >= 13 && p.age <= 100 && p.heightCm >= 120 && p.heightCm <= 230 && p.weightKg >= 30 && p.weightKg <= 300, true, true, goalOk, true, true, staples.length > 0 || noStaples, true][step]
+  const valid = [p.name.trim().length > 0, p.age >= 13 && p.age <= 100 && p.heightCm >= 120 && p.heightCm <= 230 && p.weightKg >= 30 && p.weightKg <= 300, true, true, goalOk, true, true, staples.length > 0 || noStaples, true, true][step]
   const finish = () => {
     completeOnboarding({ ...p, name: p.name.trim(), ...(p.goal === 'maintain' || building ? { goalWeightKg: undefined, pace: undefined } : { goalWeightKg: p.goalWeightKg, pace: p.pace ?? 'slower' }) }, sampleRecipes(lang), staples)
   }
@@ -245,7 +252,24 @@ export default function Onboarding() {
         </div>
       )}
 
-      {step === 8 && (() => {
+      {step === PUSH && (
+        <div className="stack" style={{ gap: 16 }}>
+          <span className="eyebrow" style={{ color: 'var(--cherry)', fontWeight: 700 }}>{t('obPushEyebrow')}</span>
+          <h1 className="title" style={{ marginTop: -8 }}>{t('obPushTitle')}</h1>
+          <p className="muted" style={{ margin: 0, fontSize: 15 }}>{t('obPushBody')}</p>
+          <div className="card stack" style={{ gap: 14 }}>
+            {([['calendar', 'obPushPlan'], ['bag', 'obPushShop'], ['bowl', 'obPushDinner'], ['edit', 'obPushLog']] as const).map(([icon, k]) => (
+              <div key={k} className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+                <span className="icon-btn" style={{ background: 'var(--cherry-soft)', color: 'var(--cherry)', flex: 'none', width: 36, height: 36 }}><Icon name={icon} size={18} /></span>
+                <span className="stack" style={{ gap: 2 }}><span style={{ fontWeight: 600, fontSize: 15 }}>{t(`${k}T`)}</span><span className="caption">{t(k)}</span></span>
+              </div>
+            ))}
+          </div>
+          <span className="caption" style={{ paddingBottom: 120 }}>{t('obPushPromise')}</span>
+        </div>
+      )}
+
+      {step === HOME && (() => {
         const [before, after] = t('homeStep1').split('{share}')
         const steps = where === 'android'
           ? [t('homeAndroid1'), t('homeAndroid2')]
@@ -277,9 +301,21 @@ export default function Onboarding() {
       })()}
 
       <div className="bottom-bar">
-        <button className="btn primary block" disabled={!valid} onClick={() => (step === last ? finish() : next())}>
-          {step === last ? (step === 8 ? t('homeDone') : t('obGo')) : t('continue')}
-        </button>
+        {step === PUSH ? (
+          <div className="stack" style={{ gap: 4, width: '100%' }}>
+            <button className="btn primary block" disabled={askingPush} onClick={async () => {
+              setAskingPush(true)
+              await turnOnReminders(lang) // her answer is up to her; either way we carry on
+              setAskingPush(false)
+              if (step === last) finish(); else next()
+            }}>{t('remindTurnOn')}</button>
+            <button className="btn ghost block" style={{ border: 'none' }} onClick={() => (step === last ? finish() : next())}>{t('obPushLater')}</button>
+          </div>
+        ) : (
+          <button className="btn primary block" disabled={!valid} onClick={() => (step === last ? finish() : next())}>
+            {step === last ? (step === HOME ? t('homeDone') : t('obGo')) : t('continue')}
+          </button>
+        )}
       </div>
     </main>
   )
