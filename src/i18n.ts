@@ -7,7 +7,7 @@ import type { Lang } from './types'
  * Polish copy should be checked by a native speaker before public launch.
  */
 const en = {
-  importTitle: 'Import a recipe', importLinkPh: 'Paste a link (Pinterest, any recipe site)', import: 'Import', importPhoto: 'From photos or screenshots', importAddMore: 'Add another', importMany: 'Recipe spread over a few screenshots? Add them all, in order.', importRead: 'Read the recipe',
+  importTitle: 'Add a recipe', importLinkPh: 'Paste a link (Pinterest, any recipe site)', import: 'Import', importPhoto: 'Upload photos or screenshots', importAddMore: 'Add another', importMany: 'Recipe spread over a few screenshots? Add them all, in order.', importRead: 'Read the recipe',
   importing: 'Reading the recipe… this takes a few seconds', importHint: 'Paste a link, or add screenshots or photos of cookbook pages.', importDone: 'Got it! Check it over, then tap Next',
   photoScanSub: 'Snap your plate, we’ll guess the macros', takeMealPhoto: 'Take a photo of your meal', scanning: 'Looking at your food…', scanHint: 'Works best from above, with everything on the plate in view.',
   scanCheck: 'These are guesses. Fix the names and grams so they’re right.', total: 'Total',
@@ -225,7 +225,7 @@ type Dict = typeof en
 export type TKey = keyof Dict
 
 const pl: Dict = {
-  importTitle: 'Importuj przepis', importLinkPh: 'Wklej link (Pinterest, dowolna strona)', import: 'Importuj', importPhoto: 'Ze zdjęć lub zrzutów ekranu', importAddMore: 'Dodaj kolejne', importMany: 'Przepis jest na kilku zrzutach? Dodaj wszystkie po kolei.', importRead: 'Odczytaj przepis',
+  importTitle: 'Dodaj przepis', importLinkPh: 'Wklej link (Pinterest, dowolna strona)', import: 'Importuj', importPhoto: 'Wgraj zdjęcia lub zrzuty ekranu', importAddMore: 'Dodaj kolejne', importMany: 'Przepis jest na kilku zrzutach? Dodaj wszystkie po kolei.', importRead: 'Odczytaj przepis',
   importing: 'Czytam przepis… to potrwa kilka sekund', importHint: 'Wklej link albo dodaj zrzuty ekranu lub zdjęcia stron z książki.', importDone: 'Mam! Sprawdź i kliknij Dalej',
   photoScanSub: 'Zrób zdjęcie talerza, zgadniemy makro', takeMealPhoto: 'Zrób zdjęcie posiłku', scanning: 'Patrzę na Twoje jedzenie…', scanHint: 'Najlepiej z góry, z całym talerzem w kadrze.',
   scanCheck: 'To tylko szacunki. Popraw nazwy i gramy.', total: 'Razem',

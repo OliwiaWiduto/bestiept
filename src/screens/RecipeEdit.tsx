@@ -260,10 +260,9 @@ export default function RecipeEdit() {
   if (stage === 'start')
     return (
       <main className="screen no-nav">
-        <div className="between"><BackButton /><span style={{ fontWeight: 600 }}>{t('newRecipe')}</span><span style={{ width: 44 }} /></div>
+        <div className="between"><BackButton /></div>
         <div className="stack" style={{ gap: 6 }}>
           <h1 className="title">{t('importTitle')}</h1>
-          <p className="muted" style={{ margin: 0 }}>{t('importHint')}</p>
         </div>
         <textarea className="input" rows={3} style={{ height: 'auto', minHeight: 96, padding: 14, resize: 'none' }} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           aria-label={t('importLinkPh')} placeholder={t('importLinkPh')} value={link} onChange={(e) => setLink(e.target.value)} disabled={importing} />
