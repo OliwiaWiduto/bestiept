@@ -420,3 +420,9 @@ input[type=number] { -moz-appearance: textfield; }
 @media (prefers-reduced-motion: reduce) {
   .wk-bar, .wk-in, .wk-in2, .wk-in3, .wk-late, .wk-pop, .wk-dot, .wk-float, .wk-float2, .wk-nudge { animation: none; }
 }
+
+/* Plan: drag a planned meal to another day, or onto the bin that replaces the + in the nav. */
+.plan-drag { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.plan-ghost { box-shadow: 0 14px 32px rgba(27, 33, 28, .22); transform: rotate(-1.5deg) scale(1.03); background: var(--surface-raised); }
+.drop-day { outline: 2px dashed var(--olive); outline-offset: 6px; border-radius: 18px; background: rgba(193, 208, 17, .08); }
+.plan-bin { transition: transform 150ms ease, background-color 150ms ease; animation: wk-pop 300ms cubic-bezier(.34,1.56,.64,1) both; }

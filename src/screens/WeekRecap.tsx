@@ -87,7 +87,7 @@ export default function WeekRecap() {
   useEffect(() => { if (r && profile?.nudges?.plateSeen !== r.start) setNudges({ plateSeen: r.start }) }, [r?.start]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!profile || !targets) return null
-  if (!r) return <Navigate to="/" replace />
+  if (!r) return <Navigate to="/trends" replace /> // no recap yet (new, or under 2 days logged): the charts
 
   const nextDays = Array.from({ length: 7 }, (_, k) => addDays(r.planStart, k))
   const already = plan.filter((p) => nextDays.includes(p.date))

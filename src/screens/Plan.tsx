@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
 import { useRecipes, withoutFriendsPicks } from '../lib/recipeLang'
@@ -8,7 +8,7 @@ import type { Meal, Recipe } from '../types'
 import { MEALS } from '../types'
 import { rankRecipes } from '../lib/pick'
 import { addDays, fmt, today, weekDays, weekStart } from '../lib/dates'
-import { Avatar, Icon, Sheet, Stepper, Thumb } from '../components/ui'
+import { Avatar, CoachTip, Icon, Sheet, Stepper, Thumb, toast } from '../components/ui'
 import { householdLink, useFamily } from '../lib/family'
 import AddToPlanSheet from '../components/AddToPlanSheet'
 import { isLow, MAIN } from '../lib/nudges'
@@ -19,7 +19,7 @@ import { foodArt } from '../lib/art'
 export default function Plan() {
   const t = useT()
   const nav = useNavigate()
-  const { plan, removePlan, profile, updateProfile, targets } = useStore()
+  const { plan, removePlan, updatePlan, profile, updateProfile, targets } = useStore()
   const people = profile?.household ?? 1
   const [peopleOpen, setPeopleOpen] = useState(false)
   const recipes = useRecipes()
@@ -64,6 +64,95 @@ export default function Plan() {
   const weekCheck = !targets ? null
     : lowMeal ? t('hcPlanLow', { meal: t(lowMeal).toLowerCase() })
     : ahead.length >= 5 && !ahead.some((x) => isLow(x.r!.nutrition.protein, targets)) ? t('hcPlanGood') : null
+
+  // Drag a planned meal to another day: press and hold it (touch) or drag it (mouse); drop it on a day, or on the bin
+  // that replaces the + in the nav. Moving first means you're scrolling. The meal keeps its slot (lunch stays lunch).
+  type Drag = { id: string; x: number; y: number; ox: number; oy: number; w: number; overDay: string | null; overBin: boolean }
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const dragRef = useRef<Drag | null>(null)
+  dragRef.current = drag
+  const hold = useRef<{ timer: number; x: number; y: number; id: string; el: HTMLElement } | null>(null)
+  const dragged = useRef(false)
+  const setPlanDrag = (v: null | { overBin: boolean }) => useUI.setState({ planDrag: v })
+  const hit = (x: number, y: number) => {
+    const bin = document.getElementById('plan-bin')?.getBoundingClientRect()
+    const overBin = !!bin && Math.hypot(x - (bin.left + bin.width / 2), y - (bin.top + bin.height / 2)) < 64
+    const sec = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest('[data-day]') as HTMLElement | null
+    const day = sec?.dataset.day ?? null
+    return { overBin, overDay: overBin || !day || day < today() ? null : day }
+  }
+  const begin = (id: string, el: HTMLElement, x: number, y: number) => {
+    const r = el.getBoundingClientRect()
+    dragged.current = true
+    navigator.vibrate?.(10)
+    setDrag({ id, x, y, ox: x - r.left, oy: y - r.top, w: r.width, ...hit(x, y) })
+    setPlanDrag({ overBin: false })
+  }
+  const moveTo = (x: number, y: number) => {
+    const d = dragRef.current
+    if (!d) return
+    const h = hit(x, y)
+    if (h.overBin !== d.overBin) setPlanDrag({ overBin: h.overBin })
+    setDrag({ ...d, x, y, ...h })
+    // Near the top or bottom of the screen: scroll so she can reach other days.
+    if (y < 90) window.scrollBy(0, -14)
+    else if (y > window.innerHeight - 150 && !h.overBin) window.scrollBy(0, 14)
+  }
+  const drop = () => {
+    if (hold.current) { clearTimeout(hold.current.timer); hold.current = null }
+    const d = dragRef.current
+    setDrag(null); setPlanDrag(null)
+    if (!d) return
+    const item = plan.find((p) => p.id === d.id)
+    if (!item) return
+    if (d.overBin) {
+      const gone = plan.filter((p) => p.id === item.id || p.leftoverOf === item.id)
+      removePlan(item.id)
+      toast(t('removedFromPlan'), { label: t('undo'), run: () => useStore.setState((st) => ({ plan: [...st.plan, ...gone] })) })
+    } else if (d.overDay && d.overDay !== item.date) {
+      const from = item.date
+      updatePlan(item.id, { date: d.overDay })
+      toast(t('movedTo', { day: fmt(d.overDay, t.lang, { weekday: 'long' }) }), { label: t('undo'), run: () => updatePlan(item.id, { date: from }) })
+    }
+  }
+  const rowHandlers = (id: string) => ({
+    onTouchStart: (e: React.TouchEvent<HTMLElement>) => {
+      const el = e.currentTarget, x = e.touches[0].clientX, y = e.touches[0].clientY
+      dragged.current = false
+      hold.current = { id, el, x, y, timer: window.setTimeout(() => { hold.current = null; begin(id, el, x, y) }, 300) }
+    },
+    onTouchMove: (e: React.TouchEvent) => {
+      const x = e.touches[0].clientX, y = e.touches[0].clientY
+      if (hold.current && Math.hypot(x - hold.current.x, y - hold.current.y) > 8) { clearTimeout(hold.current.timer); hold.current = null }
+      if (dragRef.current) moveTo(x, y)
+    },
+    onTouchEnd: drop, onTouchCancel: drop,
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return
+      dragged.current = false
+      hold.current = { id, el: e.currentTarget, x: e.clientX, y: e.clientY, timer: 0 }
+    },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  })
+  // Mouse: dragging starts once it moves a little; touch: stop the page scrolling while a meal is picked up.
+  // Listeners are added once and call the latest handlers through a ref.
+  const live = useRef({ begin, moveTo, drop })
+  live.current = { begin, moveTo, drop }
+  useEffect(() => {
+    const mm = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      const h = hold.current
+      if (h && !dragRef.current && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 6) { hold.current = null; live.current.begin(h.id, h.el, e.clientX, e.clientY) }
+      if (dragRef.current) live.current.moveTo(e.clientX, e.clientY)
+    }
+    const mu = (e: PointerEvent) => { if (e.pointerType === 'mouse') { if (dragRef.current) live.current.drop(); hold.current = null } }
+    const stop = (e: TouchEvent) => { if (dragRef.current) e.preventDefault() }
+    window.addEventListener('pointermove', mm); window.addEventListener('pointerup', mu)
+    window.addEventListener('touchmove', stop, { passive: false })
+    return () => { window.removeEventListener('pointermove', mm); window.removeEventListener('pointerup', mu); window.removeEventListener('touchmove', stop); useUI.setState({ planDrag: null }) }
+  }, [])
+  const draggingItem = drag ? plan.find((p) => p.id === drag.id) : undefined
+  const draggingRecipe = draggingItem ? recipes.find((x) => x.id === draggingItem.recipeId) : undefined
 
   return (
     <main className="screen">
@@ -112,6 +201,16 @@ export default function Plan() {
           <span style={{ color: lowMeal ? 'var(--cherry)' : 'var(--olive)', flex: 'none' }}><Icon name="sparkle" size={18} /></span><span>{weekCheck}</span>
         </div>
       )}
+      <CoachTip id="planDrag" when={inWeek.length > 0} place="below" align="start">{t('planDragTip')}</CoachTip>
+      {drag && draggingRecipe && (
+        <div className="meal-row plan-ghost" aria-hidden="true" style={{ position: 'fixed', left: drag.x - drag.ox, top: drag.y - drag.oy, width: drag.w, zIndex: 80, pointerEvents: 'none', transformOrigin: `${drag.ox}px ${drag.oy}px`, ...(drag.overBin ? { transform: 'scale(.45) rotate(-6deg)', opacity: 0.75 } : {}), transition: 'transform 150ms ease, opacity 150ms ease' }}>
+          <Thumb photo={draggingRecipe.photo} cat={draggingRecipe.category} name={draggingRecipe.title} />
+          <span className="grow stack" style={{ gap: 2, minWidth: 0 }}>
+            <span className="caption">{t(draggingItem!.meal)}</span>
+            <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600 }}>{draggingRecipe.title}</span>
+          </span>
+        </div>
+      )}
       {inWeek.length === 0 && <div className="empty"><img src="/icons/cat-cupboard.png" alt="" /><p style={{ margin: 0 }}>{t('planEmpty')}</p></div>}
 
       {days.map((d) => {
@@ -123,7 +222,7 @@ export default function Plan() {
         const day = items.reduce((acc, p) => { const n = recipes.find((x) => x.id === p.recipeId)?.nutrition; return n ? { kcal: acc.kcal + n.kcal, protein: acc.protein + n.protein, carbs: acc.carbs + n.carbs, fat: acc.fat + n.fat } : acc }, { kcal: 0, protein: 0, carbs: 0, fat: 0 })
         const next = MEALS.find((m) => !items.some((p) => p.meal === m)) ?? 'snack'
         return (
-          <section key={d} id={`day-${d}`} className="stack" style={{ scrollMarginTop: 20 }}>
+          <section key={d} id={`day-${d}`} data-day={d} className={`stack${drag && drag.overDay === d && draggingItem?.date !== d ? ' drop-day' : ''}`} style={{ scrollMarginTop: 20 }}>
             <div className="between">
               <h2 className="heading">{fmt(d, t.lang, { weekday: 'long', day: 'numeric' })}</h2>
               {items.length > 0 && <span className="small muted" style={{ textAlign: 'right' }}><b style={{ color: 'var(--ink)', fontWeight: 600 }}>{Math.round(day.kcal).toLocaleString(t.lang === 'pl' ? 'pl-PL' : 'en-GB')} {t('kcal')}</b> · P {Math.round(day.protein)} · C {Math.round(day.carbs)} · F {Math.round(day.fat)}</span>}
@@ -135,8 +234,8 @@ export default function Plan() {
                 const r = recipes.find((x) => x.id === p.recipeId)
                 if (!r) return null
                 return (
-                  <div key={p.id} className="meal-row">
-                    <button onClick={() => nav(`/recipes/${r.id}?s=${p.leftoverOf ? r.servings : p.servings}&plan=${p.id}`)} style={{ display: 'flex', gap: 12, alignItems: 'center', flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', padding: 0 }}>
+                  <div key={p.id} className="meal-row plan-drag" style={drag?.id === p.id ? { opacity: 0.35 } : undefined} {...rowHandlers(p.id)}>
+                    <button onClick={() => { if (dragged.current) { dragged.current = false; return } nav(`/recipes/${r.id}?s=${p.leftoverOf ? r.servings : p.servings}&plan=${p.id}`) }} style={{ display: 'flex', gap: 12, alignItems: 'center', flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', padding: 0 }}>
                       <span style={{ position: 'relative', flex: 'none' }}>
                         <Thumb photo={r.photo} cat={r.category} name={r.title} />
                         {(() => { const w = whoAdded(p.ownerId); return w && <span className="who-added" title={t('addedBy', { name: w.name })}><Avatar name={w.name} avatar={w.avatar} size={22} /></span> })()}
@@ -146,7 +245,6 @@ export default function Plan() {
                         <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600 }}>{r.title}</span>
                       </span>
                     </button>
-                    <button className="icon-btn" style={{ width: 32, height: 32, background: 'transparent', color: 'var(--ink-muted)' }} aria-label={`${t('remove')} ${r.title}`} onClick={() => removePlan(p.id)}><Icon name="close" size={16} /></button>
                   </div>
                 )
               })

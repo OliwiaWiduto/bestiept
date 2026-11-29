@@ -129,7 +129,7 @@ export default function Today() {
         </div>
         <div className="stack" style={{ gap: 8, alignItems: 'flex-end' }}>
           <button className="btn secondary small" onClick={() => setWeightOpen(true)}>{t('logToday')}</button>
-          <Link to="/trends" className="small" style={{ fontWeight: 600 }}>{t('seeInsights')}</Link>
+          <Link to="/week" className="small" style={{ fontWeight: 600 }}>{t('seeInsights')}</Link>
         </div>
       </section>
 

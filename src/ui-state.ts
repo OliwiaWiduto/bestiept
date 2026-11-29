@@ -16,6 +16,8 @@ type UI = {
   setBasketOpen: (v: boolean) => void
   basketCount: number
   setBasketCount: (n: number) => void
+  /** A planned meal is being dragged on Plan: the + in the nav becomes a bin (overBin: she's holding it over the bin) */
+  planDrag: null | { overBin: boolean }
 }
 
 export const useUI = create<UI>()((set) => ({
@@ -31,6 +33,7 @@ export const useUI = create<UI>()((set) => ({
   setBasketOpen: (basketOpen) => set({ basketOpen }),
   basketCount: 0,
   setBasketCount: (basketCount) => set({ basketCount }),
+  planDrag: null,
 }))
 
 export function defaultMeal(): Meal {

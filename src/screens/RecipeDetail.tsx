@@ -19,7 +19,7 @@ export default function RecipeDetail() {
   const t = useT()
   const nav = useNavigate()
   const { id } = useParams()
-  const { recipes: originals, toggleFavourite, deleteRecipe, saveRecipe, plan, updatePlan, lang } = useStore()
+  const { recipes: originals, toggleFavourite, deleteRecipe, saveRecipe, plan, updatePlan, removePlan, lang } = useStore()
   const recipes = useRecipes()
   // A Bestie pick she hasn't saved yet is shown straight from the library.
   const lib = libById(id)
@@ -71,10 +71,20 @@ export default function RecipeDetail() {
           <span>{[r.minutes ? t('minutes', { n: r.minutes }) : null, r.handsOn && r.minutes && r.handsOn < r.minutes ? t('handsOn', { n: r.handsOn }) : null, t('stepsN', { n: r.steps.length })].filter(Boolean).join(' · ')}</span>
         </div>
         {planned && (
-          <div className="row small" style={{ gap: 6 }}>
-            <Icon name="calendar" size={16} />
-            <span className="muted">{t('plannedFor', { when: `${fmt(planned.date, t.lang, { weekday: 'long', day: 'numeric' })}, ${t(planned.meal).toLowerCase()}` })}</span>
-            <button className="link-btn" onClick={() => setMoving(true)}>{t('moveMeal')}</button>
+          <div className="card stack" style={{ gap: 12, marginTop: 4 }}>
+            <div className="row small" style={{ gap: 8 }}>
+              <Icon name="calendar" size={18} />
+              <span style={{ fontWeight: 600 }}>{t('plannedFor', { when: `${fmt(planned.date, t.lang, { weekday: 'long', day: 'numeric' })}, ${t(planned.meal).toLowerCase()}` })}</span>
+            </div>
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn secondary small" onClick={() => setMoving(true)}>{t('reschedule')}</button>
+              <button className="btn ghost small" style={{ border: 'none', color: 'var(--cherry)' }} onClick={() => {
+                const gone = plan.filter((p) => p.id === planned.id || p.leftoverOf === planned.id)
+                removePlan(planned.id)
+                nav(-1)
+                toast(t('removedFromPlan'), { label: t('undo'), run: () => useStore.setState((st) => ({ plan: [...st.plan, ...gone] })) })
+              }}>{t('removeFromPlan')}</button>
+            </div>
           </div>
         )}
       </div>
@@ -147,7 +157,7 @@ export default function RecipeDetail() {
         <button className="btn secondary" style={{ flex: 1 }} onClick={() => { if (lib) setPlanRecipe(copy()); setPlanOpen(true) }}>{t('addToPlan')}</button>
         <button className="btn primary" style={{ flex: 1.4 }} disabled={r.steps.length === 0} onClick={() => nav(`/cook/${lib ? copy()?.id ?? r.id : r.id}?s=${servings}`)}>{t('startCooking')}</button>
       </div>
-      <MoveSheet item={moving ? planned ?? null : null} onClose={() => setMoving(false)} onMove={(date, meal) => { if (planned) updatePlan(planned.id, { date, meal }); setMoving(false); toast(t('moved')) }} />
+      <MoveSheet item={moving ? planned ?? null : null} onClose={() => setMoving(false)} onMove={(date, meal) => { if (planned) updatePlan(planned.id, { date, meal }); setMoving(false); toast(t('movedTo', { day: fmt(date, t.lang, { weekday: 'long' }) })) }} />
       <AddToPlanSheet recipe={planRecipe ?? r} open={planOpen} onClose={() => setPlanOpen(false)} onAdded={(d) => nav(`/plan?day=${d}`)} />
     </main>
   )

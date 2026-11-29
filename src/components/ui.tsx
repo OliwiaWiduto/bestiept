@@ -90,6 +90,7 @@ export function BottomNav({ onLog }: { onLog: () => void }) {
   const setBasketOpen = useUI((s) => s.setBasketOpen)
   const noLogsYet = useStore((s) => s.logs.length === 0)
   const seeTip = useStore((s) => s.seeTip)
+  const planDrag = useUI((s) => s.planDrag)
   const tab = (to: string, icon: IconName, label: string) => (
     <NavLink to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>
       <span className="nav-icon"><Icon name={icon} size={22} /></span>
@@ -101,7 +102,11 @@ export function BottomNav({ onLog }: { onLog: () => void }) {
       {tab('/', 'clock', t('navToday'))}
       {tab('/recipes', 'book', t('navRecipes'))}
       <span style={{ position: 'relative', marginTop: -30, display: 'flex' }}>
-        {basketMode ? (
+        {planDrag ? (
+          <span id="plan-bin" className="fab plan-bin" role="img" aria-label={t('dropToRemove')} style={{ marginTop: 0, transform: planDrag.overBin ? 'scale(1.18)' : undefined, background: planDrag.overBin ? 'var(--green)' : 'var(--cherry)' }}>
+            <Icon name="trash" size={28} sw={2.25} />
+          </span>
+        ) : basketMode ? (
           <button id="basket-btn" className="fab" style={{ marginTop: 0, position: 'relative' }} aria-label={t('basketTitle')} onClick={() => setBasketOpen(true)}>
             <Icon name="bag" size={28} sw={2.25} />
             {basketCount > 0 && <span className="basket-count">{basketCount}</span>}
