@@ -16,7 +16,7 @@ export const CATEGORY_ICON: Partial<Record<Category, string>> = {
   other: '/icons/cat-extras.png',
 }
 /** Fresh food is never assumed to be in the cupboard. */
-const PERISHABLE: Category[] = ['fruitveg', 'meatfish', 'dairy', 'bakery']
+export const PERISHABLE: Category[] = ['fruitveg', 'meatfish', 'dairy', 'bakery']
 
 const KEYWORDS: [Category, string[]][] = [
   ['cupboard', ['chopped tomatoes', 'passata', 'tinned', 'canned', 'tin of', 'z puszki', 'koncentrat', 'stock', 'bulion', 'sesame oil', 'olej sezamowy', 'soy sauce', 'sos sojowy']],

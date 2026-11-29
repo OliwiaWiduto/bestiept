@@ -110,3 +110,13 @@ import { buildWeek } from '../src/lib/planner'
   const shares = w.some((a, i) => w.slice(i + 1, i + 4).some((b) => b.cand.key !== a.cand.key && a.cand.buys.some((x) => b.cand.buys.includes(x))))
   if (bad.length || !shares) { console.log('FAILED week planning', bad, shares ? '' : 'nothing shared'); process.exit(1) } else console.log('ok week planning')
 }
+// What she bought last week and hasn't run out of (black beans, spinach) gets used up in the new plan.
+{
+  const t = { kcal: 1700, protein: 110, carbs: 180, fat: 60, fibre: 30, sugar: 50 }
+  const shop = { ticked: {}, extras: [], staples: [], staplesAsked: true, out: [], lastBought: { 'black bean': '2026-11-24', spinach: '2026-11-27' } }
+  const o = { start: '2026-11-30', meals: ['dinner'], cook: 'daily', mood: 'protein', recipes: [], lang: 'en', plan: [], targets: [t], household: 1, today: '2026-11-29' } as any
+  const uses = (w: ReturnType<typeof buildWeek>, x: string) => w.filter((d) => d.cand.buys.some((b) => b.includes(x))).length
+  const before = buildWeek(o), after = buildWeek({ ...o, shop })
+  const ranOut = buildWeek({ ...o, shop: { ...shop, out: ['black bean'] } })
+  if (uses(after, 'black bean') <= uses(before, 'black bean') || uses(ranOut, 'black bean') > uses(before, 'black bean')) { console.log('FAILED using up what she has', uses(before, 'black bean'), uses(after, 'black bean'), uses(ranOut, 'black bean')); process.exit(1) } else console.log('ok using up what she has')
+}

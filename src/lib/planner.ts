@@ -1,9 +1,9 @@
-import type { Lang, Macros, Meal, PlanItem, Recipe } from '../types'
-import { addDays } from './dates'
+import type { Lang, Macros, Meal, PlanItem, Recipe, ShoppingState } from '../types'
+import { addDays, daysBetween } from './dates'
 import { LIBRARY, isBusy, libById, ownCopy, type LibRecipe } from './library'
 import { proteinShare } from './nudges'
 import { weekShuffle } from './recap'
-import { ingredientKey } from './shopping'
+import { PERISHABLE, categorise, ingredientKey } from './shopping'
 import { parseIngredient } from './util'
 
 // Plans a week from her own recipes and the Bestie picks.
@@ -98,6 +98,8 @@ export type PlanInput = {
   targets: Macros[]
   household: number
   today: string
+  /** Her shopping list: what she ticked off lately (and hasn't marked as run out) is probably still at home. */
+  shop?: ShoppingState
 }
 
 export function buildWeek(o: PlanInput): Draft[] {
@@ -111,6 +113,15 @@ export function buildWeek(o: PlanInput): Draft[] {
   const gap = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5
   // Meals she's already planned this week count too (for using things up and not repeating an idea).
   const byId = new Map(all.filter((c) => c.recipe).map((c) => [c.recipe!.id, c]))
+  // What's probably still at home from last week: things she bought (cupboard things for 4 weeks, fresh ones for a week),
+  // and what last week's meals used, in case some is left. Fresh things only count for the first 3 days of the plan.
+  const fresh = (k: string) => PERISHABLE.includes(categorise(k))
+  const bought = Object.entries(o.shop?.lastBought ?? {}).map(([k, d]) => ({ key: k.split('|')[0], fresh: fresh(k.split('|')[0]), age: daysBetween(d, o.today) }))
+    .filter((h) => h.key && !PANTRY.test(h.key) && !(o.shop?.out ?? []).some((x) => x.split('|')[0] === h.key) && h.age >= 0 && h.age <= (h.fresh ? 7 : 28))
+  const lastWeek = o.plan.filter((p) => !p.leftoverOf && p.date < o.start && p.date >= addDays(o.start, -7))
+    .flatMap((p) => { const r = o.recipes.find((x) => x.id === p.recipeId); return r ? buysOf(r.ingredients.map((i) => i.name)) : [] })
+    .map((k) => ({ key: k, fresh: fresh(k), age: 0 }))
+  const atHome = [...bought, ...lastWeek]
   const already = o.plan.filter((p) => p.date >= o.start && p.date <= addDays(o.start, 6)).flatMap((p) => { const c = byId.get(p.recipeId); return c ? [{ date: p.date, cand: c }] : [] })
 
   /** Best fit for a meal: close to its share of calories, enough protein for a main meal, not used this week, fresh,
@@ -141,6 +152,9 @@ export function buildWeek(o: PlanInput): Draft[] {
       const others = week.filter((w) => w.cand.key !== c.key)
       const shared = c.buys.filter((b) => others.some((w) => gap(w.date, date) <= 3 && w.cand.buys.some((x) => sameBuy(b, x)))).length
       s -= 0.25 * Math.min(shared, 2)
+      // Uses up something she's probably still got from last week.
+      const home = c.buys.filter((b) => atHome.some((h) => sameBuy(b, h.key) && (!h.fresh || gap(o.start, date) <= 2))).length
+      s -= 0.2 * Math.min(home, 2)
       // Too samey: the same kind of dish, or mostly the same shopping, the day before or after (less so two days apart).
       for (const w of others) {
         const g = gap(w.date, date)
