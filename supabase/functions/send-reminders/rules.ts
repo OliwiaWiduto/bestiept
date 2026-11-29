@@ -14,13 +14,26 @@ export type Person = {
   sentThisWeek: Kind[]                       // last 7 days
   firstDay?: string                          // first day on the app (her first weight, saved at onboarding)
   recapSeen?: string                         // the Sunday whose Your week on a plate she's already opened
+  week?: WeekStats                           // last week, for the Your week on a plate message
+}
+/** Last week (the 7 days before today), for a Your week on a plate message that's about her. */
+export type WeekStats = {
+  loggedDays: number
+  proteinDays: number
+  topMeal?: { name: string; count: number }
+  /** A food she had more often than almost everyone on the app (only when that's really true) */
+  topFood?: { key: string; pct: number }
 }
 export type Slot = { dow: number; hhmm: string; learned: boolean }
 export type Message = { kind: Kind; title: string; body: string; url: string; tag: string }
 
 const COPY = {
   en: {
-    week: ['Your week on a plate is served', 'See how your week went, take a quick quiz and plan an even better one.'],
+    weekFood: ['You’re in the top {p}% of {lovers} on BestiePT 🥣', 'Guess how many times you had {food} this week…'],
+    weekMeal: ['{meal}, again? 👀', 'Guess how many times it made the cut this week.'],
+    weekSeven: ['7 out of 7. Not everyone pulls that off.', 'There’s more where that came from…'],
+    weekProtein: ['Your protein era has begun 💪', 'See how many days you smashed it.'],
+    week: ['We crunched your week', 'One number might surprise you.'],
     plan: ['Ready to plan your week?', 'Pick a few favourites and your shopping list builds itself.'],
     dinnerTonight: ['Tonight: {title}', 'Tap to see the recipe.'],
     shop: ['Have you done your shopping yet?', '{n} {meals} waiting on your list.'],
@@ -29,7 +42,11 @@ const COPY = {
     comeback: ['We’ve missed you', 'Log one meal today to get back into the swing of it. No pressure.'],
   },
   pl: {
-    week: ['Twój tydzień na talerzu już podany', 'Zobacz, jak Ci poszło, rozwiąż szybki quiz i zaplanuj jeszcze lepszy tydzień.'],
+    weekFood: ['Jesteś w top {p}% {lovers} w BestiePT 🥣', 'Zgadnij, ile razy w tym tygodniu było na Twoim talerzu…'],
+    weekMeal: ['{meal}? Znowu? 👀', 'Zgadnij, ile razy trafiło na Twój talerz w tym tygodniu.'],
+    weekSeven: ['7 na 7. Nie każdej się to udaje.', 'To jeszcze nie wszystko…'],
+    weekProtein: ['Zaczęła się Twoja białkowa era 💪', 'Zobacz, ile dni dałaś radę.'],
+    week: ['Podliczyłyśmy Twój tydzień', 'Jedna liczba może Cię zaskoczyć.'],
     plan: ['Zaplanujesz swój tydzień?', 'Wybierz kilka ulubionych dań, a lista zakupów zrobi się sama.'],
     dinnerTonight: ['Dziś na kolację: {title}', 'Dotknij, żeby zobaczyć przepis.'],
     shop: ['Zrobiłaś już zakupy?', 'Lista na zaplanowane posiłki ({n}) czeka.'],
@@ -38,6 +55,69 @@ const COPY = {
     comeback: ['Brakowało nam Ciebie', 'Zapisz dziś jeden posiłek i wracamy do rytmu. Bez presji.'],
   },
 } as const
+
+/** Foods we can spot in what she logged (English or Polish), for "top 5% of oat lovers". First match per meal wins per food. */
+export const FOODS: { key: string; re: RegExp; en: [string, string]; pl: string }[] = [
+  { key: 'oats', re: /\boats?\b|porridge|overnight oat|owsian|płatk\S* owsian/, en: ['oat lovers', 'oats'], pl: 'fanek owsianki' },
+  { key: 'eggs', re: /\beggs?\b|omelet|frittata|shakshuka|jajk|jajecz|jaj\b|omlet/, en: ['egg lovers', 'eggs'], pl: 'fanek jajek' },
+  { key: 'salmon', re: /salmon|łoso/, en: ['salmon lovers', 'salmon'], pl: 'fanek łososia' },
+  { key: 'chicken', re: /chicken|kurczak|kurczę|kurczaczk/, en: ['chicken lovers', 'chicken'], pl: 'fanek kurczaka' },
+  { key: 'avocado', re: /avocado|awokado/, en: ['avocado lovers', 'avocado'], pl: 'fanek awokado' },
+  { key: 'berries', re: /berr|malin|borów|truskaw|jagod/, en: ['berry lovers', 'berries'], pl: 'fanek owoców jagodowych' },
+  { key: 'yoghurt', re: /yog|skyr|jogurt/, en: ['yoghurt lovers', 'yoghurt'], pl: 'fanek jogurtu' },
+  { key: 'banana', re: /banana|banan/, en: ['banana lovers', 'bananas'], pl: 'fanek bananów' },
+  { key: 'pasta', re: /pasta|spaghetti|penne|orzo|tagliatelle|makaron/, en: ['pasta lovers', 'pasta'], pl: 'fanek makaronu' },
+  { key: 'coffee', re: /coffee|latte|cappuccino|flat white|espresso|americano|\bkaw/, en: ['coffee lovers', 'coffee'], pl: 'fanek kawy' },
+  { key: 'chocolate', re: /chocolate|\bchoc\b|nutella|czekolad/, en: ['chocolate lovers', 'chocolate'], pl: 'fanek czekolady' },
+  { key: 'cottage', re: /cottage cheese|twaróg|twarog|serek wiejsk|serka wiejsk/, en: ['cottage cheese lovers', 'cottage cheese'], pl: 'fanek serka wiejskiego' },
+]
+/** How many of her meals last week had each food (a meal counts once per food). */
+export function foodCounts(meals: { name: string; items: string[] }[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const m of meals) {
+    const text = [m.name, ...m.items].join(' ').toLowerCase()
+    for (const f of FOODS) if (f.re.test(text)) out[f.key] = (out[f.key] ?? 0) + 1
+  }
+  return out
+}
+/**
+ * The food she's genuinely top of the app for. Compared with everyone who logged on 2+ days last week; only when at
+ * least 50 people did (so the claim is honest), she had it 3+ times, and she's in the top 10%. Rounded up to 1, 5 or 10.
+ */
+export function topFood(mine: Record<string, number>, everyone: Record<string, number>[]): { key: string; pct: number } | undefined {
+  if (everyone.length < 50) return undefined
+  let best: { key: string; pct: number } | undefined
+  for (const f of FOODS) {
+    const n = mine[f.key] ?? 0
+    if (n < 3) continue
+    const above = everyone.filter((e) => (e[f.key] ?? 0) > n).length
+    const share = ((above + 1) / everyone.length) * 100
+    const pct = share <= 1 ? 1 : share <= 5 ? 5 : share <= 10 ? 10 : 0
+    if (pct && (!best || pct < best.pct)) best = { key: f.key, pct }
+  }
+  return best
+}
+
+/** The Your week on a plate message, about her week: top food, go-to meal, all 7 days, protein, or the curious fallback. */
+export function weekMessage(p: Person): Message {
+  const w = p.week
+  const food = w?.topFood && FOODS.find((f) => f.key === w.topFood!.key)
+  const [kind, vars]: [keyof typeof COPY.en, Record<string, string | number>] =
+    food ? ['weekFood', { p: w!.topFood!.pct, lovers: p.lang === 'pl' ? food.pl : food.en[0], food: food.en[1] }]
+    : w?.topMeal && w.topMeal.count >= 3 ? ['weekMeal', { meal: w.topMeal.name.trim().replace(/^./, (c) => c.toUpperCase()) }]
+    : w && w.loggedDays >= 7 ? ['weekSeven', {}]
+    : w && w.proteinDays >= 4 ? ['weekProtein', {}]
+    : ['week', {}]
+  const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''))
+  const [t, b] = COPY[p.lang][kind]
+  return { kind: 'week', title: fill(t), body: fill(b), url: '/week', tag: 'week' }
+}
+/** Who gets Your week on a plate: logged on 2+ of the last 7 days, on the app more than a week, hasn't opened it or had it. */
+export const weekDue = (p: Person, today: string) => {
+  const days = new Set(p.logDates)
+  const lastWeek = [...Array(7)].filter((_, i) => days.has(addDays(today, -1 - i))).length
+  return lastWeek >= 2 && !!p.firstDay && p.firstDay <= addDays(today, -8) && p.recapSeen !== today && !p.sentThisWeek.includes('week')
+}
 
 /**
  * When she usually does something, from the times she did it (ms): group times less than 2 hours apart into one
@@ -85,8 +165,7 @@ export function due(p: Person, today: string, hhmm: string, dow: number): Messag
 
   // Your week on a plate: Sunday 10:00, for the week just gone (Sunday to Saturday), if she logged on 2+ of those days,
   // has been on the app for more than a week and hasn't opened it yet. Opens straight into the recap.
-  const lastWeek = [...Array(7)].filter((_, i) => days.has(addDays(today, -1 - i))).length
-  if (dow === 0 && hhmm === '10:00' && lastWeek >= 2 && !!p.firstDay && p.firstDay <= addDays(today, -8) && p.recapSeen !== today && !p.sentThisWeek.includes('week')) say('week', '/week')
+  if (dow === 0 && hhmm === '10:00' && weekDue(p, today) && !p.sentToday.includes('week')) out.push(weekMessage(p))
   // Planning: at the time she usually plans (learned; until then Sunday 6pm), if the week she's planning for has fewer
   // than 3 meals. Planners, and anyone not using the app lately (not loggers who don't plan).
   if (dow === p.planSlot.dow && hhmm === p.planSlot.hhmm && (planner || !active) && !p.sentToday.includes('week') && !out.some((m) => m.kind === 'week')) {

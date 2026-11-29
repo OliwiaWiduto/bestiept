@@ -2,16 +2,17 @@
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are built in.
 // Everything that can go wrong at setup is loaded inside the request, so a mistake is reported back instead of crashing.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import type { Kind, Person } from './rules.ts'
+import type { Kind, Person, WeekStats } from './rules.ts'
 
 const env = (k: string) => (Deno.env.get(k) ?? '').trim()
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
 // deno-lint-ignore no-explicit-any
 let webpush: any, due: typeof import('./rules.ts').due, monday: typeof import('./rules.ts').monday, usualSlot: typeof import('./rules.ts').usualSlot
+let weekMessage: typeof import('./rules.ts').weekMessage, weekDue: typeof import('./rules.ts').weekDue, foodCounts: typeof import('./rules.ts').foodCounts, topFood: typeof import('./rules.ts').topFood
 async function setup(): Promise<string | null> {
   const missing = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'CRON_SECRET'].filter((k) => !env(k))
   if (missing.length) return `Missing secret(s): ${missing.join(', ')}`
-  try { ({ due, monday, usualSlot } = await import('./rules.ts')) } catch (e) { return `Couldn't load rules.ts (is the second file named exactly rules.ts?): ${(e as Error).message}` }
+  try { ({ due, monday, usualSlot, weekMessage, weekDue, foodCounts, topFood } = await import('./rules.ts')) } catch (e) { return `Couldn't load rules.ts (is the second file named exactly rules.ts?): ${(e as Error).message}` }
   try { webpush = (await import('npm:web-push@3.6.7')).default } catch (e) { return `Couldn't load web-push: ${(e as Error).message}` }
   try { webpush.setVapidDetails('mailto:hello@bestiept.app', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY')) } catch (e) { return `VAPID keys look wrong (check for spaces or a swapped public/private key): ${(e as Error).message}` }
   return null
@@ -31,10 +32,50 @@ function localNow(tz: string, now = new Date()) {
 }
 const addDays = (k: string, n: number) => { const d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 
+type LogRow = { user_id: string; date: string; data: { name?: string; meal?: string; items?: { name: string; amount: number; unit: string; per: { protein: number } }[] } }
+/** Every logged meal since a date, a page at a time (the API returns at most 1,000 rows per request). */
+async function logsSince(from: string): Promise<LogRow[]> {
+  const out: LogRow[] = []
+  for (let i = 0; i < 100; i++) {
+    const { data, error } = await db.from('log_entries').select('user_id, date, data').gte('date', from).range(i * 1000, i * 1000 + 999)
+    if (error || !data?.length) break
+    out.push(...(data as LogRow[]))
+    if (data.length < 1000) break
+  }
+  return out
+}
+/** Last week for one person (the 7 days before today), compared with everyone who logged on 2+ of those days. */
+function weekStats(user: string, today: string, all: LogRow[], proteinTarget: number): WeekStats {
+  const from = addDays(today, -7), to = addDays(today, -1)
+  const inWeek = all.filter((l) => l.date >= from && l.date <= to)
+  const byUser = new Map<string, LogRow[]>()
+  for (const l of inWeek) byUser.set(l.user_id, [...(byUser.get(l.user_id) ?? []), l])
+  const mine = byUser.get(user) ?? []
+  const meals = (rows: LogRow[]) => rows.map((l) => ({ name: l.data?.name ?? '', items: (l.data?.items ?? []).map((i) => i.name) }))
+  const everyone = [...byUser.values()].filter((rows) => new Set(rows.map((r) => r.date)).size >= 2).map((rows) => foodCounts(meals(rows)))
+  const protein = (i: { amount: number; unit: string; per: { protein: number } }) => (i.per?.protein ?? 0) * (i.unit === 'g' ? i.amount / 100 : i.amount)
+  const perDay = new Map<string, number>()
+  for (const l of mine) perDay.set(l.date, (perDay.get(l.date) ?? 0) + (l.data?.items ?? []).reduce((a, i) => a + protein(i), 0))
+  const names = new Map<string, { name: string; count: number }>()
+  for (const l of mine) { const k = (l.data?.name ?? '').trim().toLowerCase(); if (k) names.set(k, { name: l.data!.name!.trim(), count: (names.get(k)?.count ?? 0) + 1 }) }
+  return {
+    loggedDays: perDay.size,
+    proteinDays: proteinTarget > 0 ? [...perDay.values()].filter((p) => p >= proteinTarget).length : 0,
+    topMeal: [...names.values()].sort((a, b) => b.count - a.count)[0],
+    topFood: topFood(foodCounts(meals(mine)), everyone),
+  }
+}
+let statsFor: (user: string, lang: 'en' | 'pl') => Promise<WeekStats>
+
 Deno.serve(async (req) => {
   if (!env('CRON_SECRET') || req.headers.get('x-cron-secret')?.trim() !== env('CRON_SECRET')) return new Response(env('CRON_SECRET') ? 'no' : 'Missing secret: CRON_SECRET', { status: 401 })
   const problem = await setup()
   if (problem) { console.error(problem); return new Response(problem, { status: 500 }) }
+  statsFor = async (user) => {
+    const today = new Date().toISOString().slice(0, 10)
+    const { data: prof } = await db.from('profiles').select('data').eq('id', user).maybeSingle()
+    return weekStats(user, today, await logsSince(addDays(today, -8)), prof?.data?.targets?.protein ?? 0)
+  }
   const { data: subs, error } = await db.from('push_subscriptions').select('endpoint, user_id, keys, tz, lang, updated_at')
   if (error) return new Response(error.message, { status: 500 })
 
@@ -72,7 +113,7 @@ Deno.serve(async (req) => {
         lunch: [{ ...base, logDates: [ago(1), ago(2)] }, week, '14:30', 1],
         dinnerLog: [{ ...base, logDates: [ago(1), week], loggedToday: ['lunch'] }, week, '20:30', 1],
         comeback: [{ ...base, logDates: [ago(3), ago(4)] }, week, '19:00', 1],
-        week: [{ ...base, logDates: [ago(2), ago(3)], firstDay: ago(30) }, ago(1), '10:00', 0],
+        week: [{ ...base, logDates: [ago(2), ago(3)], firstDay: ago(30), week: await statsFor(userId, lang) }, ago(1), '10:00', 0],
       }
       const c = cases[kind]
       return c ? due(...c).find((m) => m.kind === kind) : undefined
@@ -92,12 +133,13 @@ Deno.serve(async (req) => {
   // Everything needed, for everyone at once (dates are wide enough for every time zone).
   const utcToday = new Date().toISOString().slice(0, 10)
   const from = addDays(utcToday, -22), to = addDays(utcToday, 9)
-  const [links, profiles, logs, sent, weights] = await Promise.all([
+  const [links, profiles, logs, sent, weights, allLogs] = await Promise.all([
     db.from('links').select('id, requester, addressee').eq('status', 'accepted').eq('household', true).or(`requester.in.(${people.join(',')}),addressee.in.(${people.join(',')})`),
     db.from('profiles').select('id, data').in('id', people),
     db.from('log_entries').select('user_id, date, data').in('user_id', people).gte('date', addDays(utcToday, -15)),
     db.from('push_log').select('user_id, day, kind').in('user_id', people).gte('day', addDays(utcToday, -8)),
     db.from('weights').select('user_id, date').in('user_id', people).order('date').limit(5000),
+    logsSince(addDays(utcToday, -9)),
   ])
   const partnersOf = (u: string) => (links.data ?? []).flatMap((l) => (l.requester === u ? [l.addressee] : l.addressee === u ? [l.requester] : []))
   const planOwners = [...new Set([...people, ...people.flatMap(partnersOf)])]
@@ -139,8 +181,11 @@ Deno.serve(async (req) => {
       sentThisWeek: (sent.data ?? []).filter((s) => s.user_id === user && s.day > addDays(today, -7)).map((s) => s.kind as Kind),
       firstDay: (weights.data ?? []).find((w) => w.user_id === user)?.date,
       recapSeen: profile.profile?.nudges?.plateSeen,
+      week: weekStats(user, today, allLogs, profile.targets?.protein ?? 0),
     }
-    for (const m of due(person, today, hhmm, dow)) {
+    // { "broadcast": "week" }: send Your week on a plate now to everyone it's due for, instead of waiting for Sunday 10:00.
+    const messages = body?.broadcast === 'week' ? (weekDue(person, today) && person.sentToday.length < 2 ? [weekMessage(person)] : []) : due(person, today, hhmm, dow)
+    for (const m of messages) {
       // Claim it first so a retry can never send it twice.
       const { error: dup } = await db.from('push_log').insert({ user_id: user, day: today, kind: m.kind })
       if (dup) continue
