@@ -63,6 +63,8 @@ export type Recipe = {
   copyOf?: string
   /** Whose recipe that copy came from (person id), so it can still say "From …" */
   copyFrom?: string
+  /** The friend's recipe as it was when this copy last matched it (a hash). While the copy is unedited, it follows her changes. */
+  copyBase?: string
   /** Set on her copy of one of our Bestie picks (the library recipe's id) */
   libId?: string
   /** Minutes she's actually busy (Bestie picks), when the total includes oven or fridge time */

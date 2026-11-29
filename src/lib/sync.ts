@@ -155,6 +155,7 @@ export async function syncNow(uid: string): Promise<void> {
     useStore.getState().setSync({ ownerId: uid, snap: { ...snapshotOf(remote), photos: snap.photos ?? {} } })
   }
   if (household) shareRecipesWith(household.partners)
+  followFriendsChanges()
   await push(uid)
 }
 
@@ -172,12 +173,37 @@ function shareRecipesWith(partners: string[]) {
     if (!r?.ownerId || partners.includes(r.ownerId)) continue
     const have = [...s.recipes, ...added].find((x) => !x.ownerId && x.copyOf === r.id)
     const { ownerId: _o, ...plain } = r // eslint-disable-line @typescript-eslint/no-unused-vars
-    const copy = have ?? { ...plain, id: uid_(), copyOf: r.id, copyFrom: r.ownerId, favourite: false, createdAt: Date.now() }
+    const copy = have ?? { ...plain, id: uid_(), copyOf: r.id, copyFrom: r.ownerId, copyBase: recipeContent(r), favourite: false, createdAt: Date.now() }
     if (!have) added.push(copy)
     swap.set(r.id, copy.id)
   }
   if (!swap.size) return
   useStore.setState({ recipes: [...s.recipes, ...added], plan: s.plan.map((p) => (!p.ownerId && swap.has(p.recipeId) ? { ...p, recipeId: swap.get(p.recipeId)! } : p)) })
+}
+
+/** What a recipe says (not whose it is, its id, favourite or translations), as a hash. */
+function recipeContent(r: Recipe): string {
+  const { id: _i, ownerId: _o, favourite: _f, createdAt: _c, copyOf: _co, copyFrom: _cf, copyBase: _cb, tr: _t, ...content } = r // eslint-disable-line @typescript-eslint/no-unused-vars
+  return h(content)
+}
+
+/** A copy she hasn't edited follows the friend's changes to the original. Once she edits it, it's hers and stays as it is. */
+function followFriendsChanges() {
+  const s = useStore.getState()
+  let changed = false
+  const recipes = s.recipes.map((c) => {
+    if (c.ownerId || !c.copyOf) return c
+    const orig = s.recipes.find((x) => x.id === c.copyOf && x.ownerId)
+    if (!orig) return c // not linked any more, or she deleted it: the copy stays as it is
+    const now = recipeContent(orig)
+    // Copies made before this was added: they follow from now on if they still match.
+    if (!c.copyBase) { if (recipeContent(c) !== now) return c; changed = true; return { ...c, copyBase: now } }
+    if (now === c.copyBase || recipeContent(c) !== c.copyBase) return c // nothing new, or she's edited her copy
+    changed = true
+    const { id: _i, ownerId: _o, favourite: _f, createdAt: _c, ...content } = orig // eslint-disable-line @typescript-eslint/no-unused-vars
+    return { ...c, ...content, copyBase: now }
+  })
+  if (changed) useStore.setState({ recipes })
 }
 
 async function photoForCloud(uid: string, kind: string, id: string, photo: string | undefined, photos: Record<string, string>): Promise<string | undefined> {

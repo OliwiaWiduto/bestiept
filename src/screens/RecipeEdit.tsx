@@ -120,6 +120,8 @@ export default function RecipeEdit() {
       && JSON.stringify(existing.ingredients.map((i) => i.name)) === JSON.stringify(cleanIngs.map((i) => i.name)) && JSON.stringify(existing.equipment) === JSON.stringify(equip)
     saveRecipe({
       ownerId: existing?.ownerId, tr: sameText ? existing?.tr : existing ? {} : undefined,
+      // A copy of a friend's recipe stays linked to it (so it isn't listed twice); edited, it stops following her changes.
+      copyOf: existing?.copyOf, copyFrom: existing?.copyFrom, copyBase: existing?.copyBase,
       id: rid, title: title.trim(), category, servings, minutes: Number(minutes) || undefined, source: source.trim() || undefined, photo,
       favourite: existing?.favourite ?? false, createdAt: existing?.createdAt ?? Date.now(),
       ingredients: cleanIngs,
