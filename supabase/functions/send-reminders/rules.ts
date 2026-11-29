@@ -29,27 +29,27 @@ export type Message = { kind: Kind; title: string; body: string; url: string; ta
 
 const COPY = {
   en: {
-    weekFood: ['You’re in the top {p}% of {lovers} on BestiePT 🥣', 'Guess how many times you had {food} this week…'],
-    weekMeal: ['{meal}, again? 👀', 'Guess how many times it made the cut this week.'],
-    weekSeven: ['7 out of 7. Not everyone pulls that off.', 'There’s more where that came from…'],
-    weekProtein: ['Your protein era has begun 💪', 'See how many days you smashed it.'],
+    weekFood: ['Top {p}% for {food} 🥣', 'Out of everyone on BestiePT. Guess how many times you had {food} this week…'],
+    weekMeal: ['Again?? 👀', 'Guess how many times {meal} made the cut this week.'],
+    weekSeven: ['7 out of 7 👏', 'Not everyone pulls that off. And there’s more…'],
+    weekProtein: ['Protein era 💪', 'See how many days you smashed it this week.'],
     week: ['We crunched your week', 'One number might surprise you.'],
     plan: ['Ready to plan your week?', 'Pick a few favourites and your shopping list builds itself.'],
-    dinnerTonight: ['Tonight: {title}', 'Tap to see the recipe.'],
-    shop: ['Have you done your shopping yet?', '{n} {meals} waiting on your list.'],
+    dinnerTonight: ['Tonight’s dinner 🍽️', '{title}. Tap to see the recipe.'],
+    shop: ['Done your shopping yet?', '{n} {meals} waiting on your list.'],
     lunch: ['What did you have for lunch?', 'Log it now while you remember.'],
     dinnerLog: ['Log your dinner', 'Finish your day and see how it adds up.'],
     comeback: ['We’ve missed you', 'Log one meal today to get back into the swing of it. No pressure.'],
   },
   pl: {
-    weekFood: ['Jesteś w top {p}% {lovers} w BestiePT 🥣', 'Zgadnij, ile razy w tym tygodniu było na Twoim talerzu…'],
-    weekMeal: ['{meal}? Znowu? 👀', 'Zgadnij, ile razy trafiło na Twój talerz w tym tygodniu.'],
-    weekSeven: ['7 na 7. Nie każdej się to udaje.', 'To jeszcze nie wszystko…'],
-    weekProtein: ['Zaczęła się Twoja białkowa era 💪', 'Zobacz, ile dni dałaś radę.'],
+    weekFood: ['Top {p}% {lovers} 🥣', 'Spośród wszystkich w BestiePT. Zgadnij, ile razy w tym tygodniu było na Twoim talerzu…'],
+    weekMeal: ['Znowu?? 👀', 'Zgadnij, ile razy {meal} trafiło na Twój talerz w tym tygodniu.'],
+    weekSeven: ['7 na 7 👏', 'Nie każdej się to udaje. A to nie wszystko…'],
+    weekProtein: ['Białkowa era 💪', 'Zobacz, ile dni dałaś radę w tym tygodniu.'],
     week: ['Podliczyłyśmy Twój tydzień', 'Jedna liczba może Cię zaskoczyć.'],
     plan: ['Zaplanujesz swój tydzień?', 'Wybierz kilka ulubionych dań, a lista zakupów zrobi się sama.'],
-    dinnerTonight: ['Dziś na kolację: {title}', 'Dotknij, żeby zobaczyć przepis.'],
-    shop: ['Zrobiłaś już zakupy?', 'Lista na zaplanowane posiłki ({n}) czeka.'],
+    dinnerTonight: ['Dzisiejsza kolacja 🍽️', '{title}. Dotknij, żeby zobaczyć przepis.'],
+    shop: ['Zakupy już zrobione?', 'Lista na zaplanowane posiłki ({n}) czeka.'],
     lunch: ['Co zjadłaś na lunch?', 'Zapisz teraz, póki pamiętasz.'],
     dinnerLog: ['Zapisz kolację', 'Domknij dzień i zobacz, jak wyszło.'],
     comeback: ['Brakowało nam Ciebie', 'Zapisz dziś jeden posiłek i wracamy do rytmu. Bez presji.'],
@@ -104,7 +104,7 @@ export function weekMessage(p: Person): Message {
   const food = w?.topFood && FOODS.find((f) => f.key === w.topFood!.key)
   const [kind, vars]: [keyof typeof COPY.en, Record<string, string | number>] =
     food ? ['weekFood', { p: w!.topFood!.pct, lovers: p.lang === 'pl' ? food.pl : food.en[0], food: food.en[1] }]
-    : w?.topMeal && w.topMeal.count >= 3 ? ['weekMeal', { meal: w.topMeal.name.trim().replace(/^./, (c) => c.toUpperCase()) }]
+    : w?.topMeal && w.topMeal.count >= 3 ? ['weekMeal', { meal: p.lang === 'pl' ? w.topMeal.name.trim() : w.topMeal.name.trim().replace(/^./, (c) => c.toLowerCase()) }]
     : w && w.loggedDays >= 7 ? ['weekSeven', {}]
     : w && w.proteinDays >= 4 ? ['weekProtein', {}]
     : ['week', {}]

@@ -6,7 +6,7 @@ import { supabase } from './lib/supabase'
 import { startAutoSync, syncNow } from './lib/sync'
 import { ensureUsername, loadFamily, syncAvatar, useFamily } from './lib/family'
 import Auth from './screens/Auth'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useHydrated, useStore } from './store'
 import { useUI } from './ui-state'
 import { BottomNav, ToastHost, toast } from './components/ui'
@@ -36,6 +36,26 @@ export default function App() {
   const lang = useStore((s) => s.lang)
   const openLog = useUI((s) => s.openLog)
   const { pathname } = useLocation()
+  const go = useNavigate()
+  // Tapped a reminder: open the screen it's about (sent by public/push-sw.js as a message, or left in a cache when the app was closed).
+  useEffect(() => {
+    const open = (path?: string) => { if (path && path.startsWith('/') && path !== window.location.pathname) go(path) }
+    const pending = async () => {
+      try {
+        const c = await caches.open('bp-open'); const r = await c.match('/__open')
+        if (!r) return
+        await c.delete('/__open')
+        const { path, at } = await r.json()
+        if (Date.now() - at < 5 * 60_000) open(path)
+      } catch { /* nothing waiting */ }
+    }
+    const onMsg = (e: MessageEvent) => { if (e.data?.type === 'bp-open') { caches.open('bp-open').then((c) => c.delete('/__open')).catch(() => {}); open(e.data.path) } }
+    const onVisible = () => { if (document.visibilityState === 'visible') pending() }
+    pending()
+    navigator.serviceWorker?.addEventListener('message', onMsg)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { navigator.serviceWorker?.removeEventListener('message', onMsg); document.removeEventListener('visibilitychange', onVisible) }
+  }, [go])
 
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [recovery, setRecovery] = useState(false)
