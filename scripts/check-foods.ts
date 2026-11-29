@@ -92,3 +92,21 @@ const stepBad = stepCases.filter(([names, step, want]) => {
   return got.join('|') !== want.join('|') && (console.log('  step:', step, 'got', got, 'want', want), true)
 })
 if (stepBad.length) { console.log('FAILED cooking steps', stepBad.length); process.exit(1) } else console.log('ok', stepCases.length, 'cooking steps')
+
+// Planning a week: meals that share shopping (half a tin of black beans) go near each other,
+// but not the same idea two days running (fajitas, then fajita soup).
+import { buildWeek } from '../src/lib/planner'
+{
+  const R = (id: string, title: string, ings: string[]) => ({ id, title, category: 'dinner', servings: 2, minutes: 25, favourite: false, ingredients: ings.map(parseIngredient), equipment: [], steps: [], nutrition: { kcal: 560, protein: 40, carbs: 40, fat: 15, fibre: 8, sugar: 5 }, createdAt: 1, lang: 'en' } as any)
+  const mine = [
+    R('f1', 'Chicken fajitas', ['2 chicken breasts', '2 peppers', '1 onion', '4 tortillas', '1 tbsp fajita seasoning']),
+    R('f2', 'Chicken fajita soup', ['2 chicken breasts', '2 peppers', '1 onion', '400g chopped tomatoes', '1 tbsp fajita seasoning']),
+    R('f3', 'Black bean quesadillas', ['200g black beans', '2 tortillas', '60g cheddar', '2 tbsp salsa']),
+  ]
+  const t = { kcal: 1700, protein: 110, carbs: 180, fat: 60, fibre: 30, sugar: 50 }
+  const w = buildWeek({ start: '2026-11-30', meals: ['dinner'], cook: 'daily', mood: 'mexican', recipes: mine, lang: 'en', plan: [], targets: [t], household: 1, today: '2026-11-29' })
+  const bad: string[] = []
+  w.forEach((a, i) => { const b = w[i + 1]; if (b && a.cand.key !== b.cand.key && a.cand.dish.some((d) => b.cand.dish.includes(d))) bad.push(`${a.cand.title} then ${b.cand.title}`) })
+  const shares = w.some((a, i) => w.slice(i + 1, i + 4).some((b) => b.cand.key !== a.cand.key && a.cand.buys.some((x) => b.cand.buys.includes(x))))
+  if (bad.length || !shares) { console.log('FAILED week planning', bad, shares ? '' : 'nothing shared'); process.exit(1) } else console.log('ok week planning')
+}

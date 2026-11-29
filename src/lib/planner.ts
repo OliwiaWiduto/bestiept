@@ -3,6 +3,8 @@ import { addDays } from './dates'
 import { LIBRARY, isBusy, libById, ownCopy, type LibRecipe } from './library'
 import { proteinShare } from './nudges'
 import { weekShuffle } from './recap'
+import { ingredientKey } from './shopping'
+import { parseIngredient } from './util'
 
 // Plans a week from her own recipes and the Bestie picks.
 // - Her mood (high protein, quick, Bestie picks, Busy babe or a cuisine) narrows the choice; if too few match, everything counts.
@@ -24,15 +26,37 @@ export const CUISINES: { id: Cuisine; re: RegExp }[] = [
 ]
 
 /** A recipe that could go in the plan: one of hers, or a Bestie pick (copied into her recipes when it's planned). */
-export type Cand = { key: string; recipe?: Recipe; lib?: LibRecipe; title: string; photo?: string; category: Meal; n: Macros; quick: boolean; text: string }
+export type Cand = { key: string; recipe?: Recipe; lib?: LibRecipe; title: string; photo?: string; category: Meal; n: Macros; quick: boolean; text: string
+  /** What she'd buy for it (cupboard things like oil and spices left out), to use up half-used tins and bags across the week */
+  buys: string[]
+  /** The words that say what the dish is ("fajita", "curry"), so the same idea isn't planned two days running */
+  dish: string[] }
 
+// Cupboard things she has anyway: sharing them doesn't use anything up.
+const PANTRY = /\b(oil|oliw|olej|salt|sól|soli|black pepper|white pepper|peppercorn|pieprz|spice|przypraw|paprika|cumin|kmin|cinnamon|cynamon|turmeric|kurkum|oregano|thyme|tymian|chilli flakes|płatki chili|curry powder|garam|stock|bulion|vinegar|ocet|soy sauce|sos sojow|honey|miód|miodu|sugar|cukier|cukru|flour|mąk|baking|proszek|cocoa|kakao|vanilla|wanili|water|wod|ice|lód|lodu|ketchup|mustard|musztard|maple|syrop|protein powder|białk\S* w proszku|coffee|kaw[aęy]|garlic|czosn|sweet chilli|słodki\S* sos)/
+const buysOf = (names: string[]) => [...new Set(names.map(ingredientKey).filter((k) => k && !PANTRY.test(k)))]
+// Words in a title that don't say what the dish is.
+const PLAIN = new Set(['chicken', 'kurczak', 'kurczakiem', 'z', 'ze', 'i', 'w', 'na', 'with', 'and', 'the', 'protein', 'proteinow', 'high', 'quick', 'easy', 'healthy', 'creamy', 'spicy', 'sweet', 'bowl', 'miska', 'salad', 'sałatka', 'one', 'pan', 'tray', 'traybake', 'style', 'homemade', 'simple', 'light', 'my', 'mum', 'mums', 'veggie', 'cheesy', 'baked', 'mini', 'big'])
+// Title words that aren't just its ingredients ("Black bean chilli" → chilli), so sharing beans isn't "the same dish".
+// A seasoning, paste or sauce named after the dish (fajita seasoning) doesn't count as an ingredient here.
+const dishOf = (title: string, buys: string[]) => {
+  const food = buys.filter((b) => !/seasoning|paste|sauce|kit|mix|przypraw|past[aey]|sos/.test(b)).join(' ')
+  return [...new Set(title.toLowerCase().replace(/[^a-ząęółśżźćń\s]/g, ' ').split(/\s+/)
+    .filter((w) => w.length >= 4 && !PLAIN.has(w) && !food.includes(w.slice(0, 5))).map((w) => w.slice(0, 6)))]
+}
+/** Same thing to buy: equal, or one is the other with a describing word ("black beans" and "tinned black beans"). */
+const sameBuy = (a: string, b: string) => a === b || (` ${a} `).includes(` ${b} `) || (` ${b} `).includes(` ${a} `)
+
+const shopping = (title: string, names: string[]) => { const buys = buysOf(names); return { buys, dish: dishOf(title, buys) } }
 const candOfRecipe = (r: Recipe): Cand => ({
   key: r.libId ?? r.id, recipe: r, title: r.title, photo: r.photo, category: r.category, n: r.nutrition,
   quick: (r.handsOn ?? r.minutes ?? 99) <= 20, text: [r.title, ...r.ingredients.map((i) => i.name)].join(' ').toLowerCase(),
+  ...shopping(r.title, r.ingredients.map((i) => i.name)),
 })
 const candOfLib = (l: LibRecipe, lang: Lang): Cand => ({
   key: l.id, lib: l, title: l[lang].title, category: l.category, n: l.nutrition, quick: l.handsOn <= 15,
   text: [l.en.title, ...l.en.ingredients, l.pl.title].join(' ').toLowerCase(),
+  ...shopping(l[lang].title, l[lang].ingredients.map((x) => parseIngredient(x).name)),
 })
 
 /** Her own recipes (not a friend's), plus every Bestie pick she hasn't copied yet. */
@@ -84,9 +108,15 @@ export function buildWeek(o: PlanInput): Draft[] {
   const used = new Map<string, number>() // times each is already in this week
   const days = Array.from({ length: 7 }, (_, i) => addDays(o.start, i))
   const me = o.targets[0]
+  const gap = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5
+  // Meals she's already planned this week count too (for using things up and not repeating an idea).
+  const byId = new Map(all.filter((c) => c.recipe).map((c) => [c.recipe!.id, c]))
+  const already = o.plan.filter((p) => p.date >= o.start && p.date <= addDays(o.start, 6)).flatMap((p) => { const c = byId.get(p.recipeId); return c ? [{ date: p.date, cand: c }] : [] })
 
-  /** Best fit for a meal: close to its share of calories, enough protein for a main meal, not used this week, fresh. */
-  function pick(meal: Meal, share: number, people: Macros[] = [me]): Cand | null {
+  /** Best fit for a meal: close to its share of calories, enough protein for a main meal, not used this week, fresh,
+   * uses up what other meals that week open (half a tin of beans, a bag of spinach), but not the same idea two days running. */
+  function pick(meal: Meal, date: string, share: number, people: Macros[] = [me]): Cand | null {
+    const week = [...already, ...out.filter((x) => !x.leftover).map((x) => ({ date: x.date, cand: x.cand }))]
     const pool = all.filter((c) => c.category === meal)
     const busy = o.mood === 'busy'
     // Busy babe lunches and dinners work for either, so a no-cook week doesn't repeat itself.
@@ -107,6 +137,17 @@ export function buildWeek(o: PlanInput): Draft[] {
       }
       s += 4 * (used.get(c.key) ?? 0)
       if (recent.has(c.key)) s += 1
+      // Uses up something another meal within 3 days opens: a small nudge, up to two things.
+      const others = week.filter((w) => w.cand.key !== c.key)
+      const shared = c.buys.filter((b) => others.some((w) => gap(w.date, date) <= 3 && w.cand.buys.some((x) => sameBuy(b, x)))).length
+      s -= 0.25 * Math.min(shared, 2)
+      // Too samey: the same kind of dish, or mostly the same shopping, the day before or after (less so two days apart).
+      for (const w of others) {
+        const g = gap(w.date, date)
+        if (g > 2) continue
+        const overlap = c.buys.length && w.cand.buys.length ? c.buys.filter((b) => w.cand.buys.some((x) => sameBuy(b, x))).length / Math.min(c.buys.length, w.cand.buys.length) : 0
+        if (c.dish.some((d) => w.cand.dish.includes(d)) || overlap >= 0.6) s += g <= 1 ? 2 : 0.8
+      }
       if (s < bestScore) { best = c; bestScore = s }
     })
     if (best) used.set((best as Cand).key, (used.get((best as Cand).key) ?? 0) + 1)
@@ -123,7 +164,7 @@ export function buildWeek(o: PlanInput): Draft[] {
     if (taken(d, 'dinner')) { source = -1; return }
     if (cooks.includes(i) || source < 0 || i - cookedOn > 2) {
       // A dinner that also covers tomorrow's lunch aims a little lower, so both fit.
-      const c = pick('dinner', wants('lunch') && o.cook !== 'daily' ? 0.32 : SHARE.dinner, o.targets)
+      const c = pick('dinner', d, wants('lunch') && o.cook !== 'daily' ? 0.32 : SHARE.dinner, o.targets)
       if (!c) return
       out.push({ date: d, meal: 'dinner', cand: c, leftover: false, servings: o.household })
       source = out.length - 1; cookedOn = i
@@ -131,16 +172,16 @@ export function buildWeek(o: PlanInput): Draft[] {
     dinnerOf[i] = out.length - 1
   })
   for (const [i, d] of days.entries()) {
-    if (wants('breakfast') && !taken(d, 'breakfast')) { const c = pick('breakfast', SHARE.breakfast); if (c) out.push({ date: d, meal: 'breakfast', cand: c, leftover: false, servings: o.household }) }
+    if (wants('breakfast') && !taken(d, 'breakfast')) { const c = pick('breakfast', d, SHARE.breakfast); if (c) out.push({ date: d, meal: 'breakfast', cand: c, leftover: false, servings: o.household }) }
     if (wants('lunch') && !taken(d, 'lunch')) {
       // Lunch is last night's dinner when she cooks less often, as long as it was cooked in the last 2 days.
       const prev = i > 0 ? dinnerOf[i - 1] : null
       const src = prev === null ? null : out[prev].leftover ? out[prev].source! : prev
       const srcDay = src === null ? -99 : days.indexOf(out[src].date)
       if (o.cook !== 'daily' && src !== null && i - srcDay <= 2) out.push({ date: d, meal: 'lunch', cand: out[src].cand, leftover: true, source: src, servings: o.household })
-      else { const c = pick('lunch', SHARE.lunch); if (c) out.push({ date: d, meal: 'lunch', cand: c, leftover: false, servings: o.household }) }
+      else { const c = pick('lunch', d, SHARE.lunch); if (c) out.push({ date: d, meal: 'lunch', cand: c, leftover: false, servings: o.household }) }
     }
-    if (wants('snack') && !taken(d, 'snack')) { const c = pick('snack', SHARE.snack); if (c) out.push({ date: d, meal: 'snack', cand: c, leftover: false, servings: o.household }) }
+    if (wants('snack') && !taken(d, 'snack')) { const c = pick('snack', d, SHARE.snack); if (c) out.push({ date: d, meal: 'snack', cand: c, leftover: false, servings: o.household }) }
   }
   // Cook enough for every leftover meal it covers.
   out.forEach((x) => { if (x.leftover) out[x.source!].servings += o.household })
