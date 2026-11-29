@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     const keys = Object.keys(Deno.env.toObject()).filter((k) => k.startsWith('SUPABASE')).sort()
     if (!userId) return Response.json({ error: 'No account with that email', accountsSeen: seen, phonesWithReminders: (subs ?? []).length, problem, keys }, { status: 404 })
     const fresh = (subs ?? []).filter((s) => s.user_id === userId)
-    // { "sample": "shop" | "plan" | "dinnerTonight" | "lunch" | "dinnerLog" | "comeback" }: one of the real reminders, worded
+    // { "sample": "week" | "shop" | "plan" | "dinnerTonight" | "lunch" | "dinnerLog" | "comeback" }: one of the real reminders, worded
     // exactly as the rules word it (her real meals where it uses them), at a pretend time when it would be due.
     const sampleOf = async (lang: 'en' | 'pl') => {
       const kind = String(body.sample)
@@ -72,6 +72,7 @@ Deno.serve(async (req) => {
         lunch: [{ ...base, logDates: [ago(1), ago(2)] }, week, '14:30', 1],
         dinnerLog: [{ ...base, logDates: [ago(1), week], loggedToday: ['lunch'] }, week, '20:30', 1],
         comeback: [{ ...base, logDates: [ago(3), ago(4)] }, week, '19:00', 1],
+        week: [{ ...base, logDates: [ago(2), ago(3)], firstDay: ago(30) }, ago(1), '10:00', 0],
       }
       const c = cases[kind]
       return c ? due(...c).find((m) => m.kind === kind) : undefined
@@ -91,11 +92,12 @@ Deno.serve(async (req) => {
   // Everything needed, for everyone at once (dates are wide enough for every time zone).
   const utcToday = new Date().toISOString().slice(0, 10)
   const from = addDays(utcToday, -22), to = addDays(utcToday, 9)
-  const [links, profiles, logs, sent] = await Promise.all([
+  const [links, profiles, logs, sent, weights] = await Promise.all([
     db.from('links').select('id, requester, addressee').eq('status', 'accepted').eq('household', true).or(`requester.in.(${people.join(',')}),addressee.in.(${people.join(',')})`),
     db.from('profiles').select('id, data').in('id', people),
     db.from('log_entries').select('user_id, date, data').in('user_id', people).gte('date', addDays(utcToday, -15)),
     db.from('push_log').select('user_id, day, kind').in('user_id', people).gte('day', addDays(utcToday, -8)),
+    db.from('weights').select('user_id, date').in('user_id', people).order('date').limit(5000),
   ])
   const partnersOf = (u: string) => (links.data ?? []).flatMap((l) => (l.requester === u ? [l.addressee] : l.addressee === u ? [l.requester] : []))
   const planOwners = [...new Set([...people, ...people.flatMap(partnersOf)])]
@@ -135,6 +137,8 @@ Deno.serve(async (req) => {
       tickedThisWeek: Object.entries(shopping.ticked ?? {}).some(([k, v]) => v && k.startsWith(week + ':')),
       sentToday: (sent.data ?? []).filter((s) => s.user_id === user && s.day === today).map((s) => s.kind as Kind),
       sentThisWeek: (sent.data ?? []).filter((s) => s.user_id === user && s.day > addDays(today, -7)).map((s) => s.kind as Kind),
+      firstDay: (weights.data ?? []).find((w) => w.user_id === user)?.date,
+      recapSeen: profile.profile?.nudges?.plateSeen,
     }
     for (const m of due(person, today, hhmm, dow)) {
       // Claim it first so a retry can never send it twice.

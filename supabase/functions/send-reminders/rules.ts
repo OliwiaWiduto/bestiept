@@ -1,7 +1,7 @@
 // Which reminders are due for one person right now. Pure (no database), so it can be tested on its own.
 // Times are her local time; the sender runs at :00 and :30.
 
-export type Kind = 'plan' | 'dinnerTonight' | 'shop' | 'lunch' | 'dinnerLog' | 'comeback'
+export type Kind = 'week' | 'plan' | 'dinnerTonight' | 'shop' | 'lunch' | 'dinnerLog' | 'comeback'
 export type Person = {
   lang: 'en' | 'pl'
   logDates: string[]                         // YYYY-MM-DD of every logged meal in the last 14 days (repeats fine)
@@ -12,12 +12,15 @@ export type Person = {
   shopSlot: Slot                             // when she usually shops (learned), or the default
   sentToday: Kind[]
   sentThisWeek: Kind[]                       // last 7 days
+  firstDay?: string                          // first day on the app (her first weight, saved at onboarding)
+  recapSeen?: string                         // the Sunday whose Your week on a plate she's already opened
 }
 export type Slot = { dow: number; hhmm: string; learned: boolean }
 export type Message = { kind: Kind; title: string; body: string; url: string; tag: string }
 
 const COPY = {
   en: {
+    week: ['Your week on a plate is served', 'See how your week went, take a quick quiz and plan an even better one.'],
     plan: ['Ready to plan your week?', 'Pick a few favourites and your shopping list builds itself.'],
     dinnerTonight: ['Tonight: {title}', 'Tap to see the recipe.'],
     shop: ['Have you done your shopping yet?', '{n} {meals} waiting on your list.'],
@@ -26,6 +29,7 @@ const COPY = {
     comeback: ['We’ve missed you', 'Log one meal today to get back into the swing of it. No pressure.'],
   },
   pl: {
+    week: ['Twój tydzień na talerzu już podany', 'Zobacz, jak Ci poszło, rozwiąż szybki quiz i zaplanuj jeszcze lepszy tydzień.'],
     plan: ['Zaplanujesz swój tydzień?', 'Wybierz kilka ulubionych dań, a lista zakupów zrobi się sama.'],
     dinnerTonight: ['Dziś na kolację: {title}', 'Dotknij, żeby zobaczyć przepis.'],
     shop: ['Zrobiłaś już zakupy?', 'Lista na zaplanowane posiłki ({n}) czeka.'],
@@ -79,9 +83,13 @@ export function due(p: Person, today: string, hhmm: string, dow: number): Messag
     out.push({ kind, title: fill(t), body: fill(b), url, tag: kind })
   }
 
+  // Your week on a plate: Sunday 10:00, for the week just gone (Sunday to Saturday), if she logged on 2+ of those days,
+  // has been on the app for more than a week and hasn't opened it yet. Opens straight into the recap.
+  const lastWeek = [...Array(7)].filter((_, i) => days.has(addDays(today, -1 - i))).length
+  if (dow === 0 && hhmm === '10:00' && lastWeek >= 2 && !!p.firstDay && p.firstDay <= addDays(today, -8) && p.recapSeen !== today && !p.sentThisWeek.includes('week')) say('week', '/week')
   // Planning: at the time she usually plans (learned; until then Sunday 6pm), if the week she's planning for has fewer
   // than 3 meals. Planners, and anyone not using the app lately (not loggers who don't plan).
-  if (dow === p.planSlot.dow && hhmm === p.planSlot.hhmm && (planner || !active)) {
+  if (dow === p.planSlot.dow && hhmm === p.planSlot.hhmm && (planner || !active) && !p.sentToday.includes('week') && !out.some((m) => m.kind === 'week')) {
     // Planning on a Monday is for this week; any other day, for the week starting next Monday.
     const target = dow === 1 ? week : monday(addDays(today, 7))
     const planned = p.plan.filter((x) => x.date >= target && x.date <= addDays(target, 6)).length

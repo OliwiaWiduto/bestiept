@@ -160,7 +160,7 @@ export const sundayOf = (k: string) => { const d = fromKey(k); d.setDate(d.getDa
 /** The "Your week" bar: shows from Sunday for the week just gone, and stays until she taps it. */
 export function weekRecap(logs: LogEntry[], date: string, targets: Macros, goal: Profile['goal'], pace: Profile['pace'], nudges: Nudges, first: string | null) {
   const start = sundayOf(date)
-  if (nudges.weekSeen === start || !onAppAWeek(first, date)) return null
+  if (nudges.plateSeen === start || !onAppAWeek(first, date)) return null // weekSeen was the old Insights bar
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i - 7))
   const totals = days.map((d) => logs.filter((l) => l.date === d).reduce((a, l) => a + sumItems(l.items).kcal, 0))
   const logged = totals.filter((k) => k > 0).length

@@ -29,7 +29,7 @@ export function WeekBar() {
   const r = weekRecap(logs, today(), targets, profile.goal, profile.pace, nudgesOf(profile), firstDay(weights, logs, recipes))
   if (!r) return null
   return (
-    <button className="card" onClick={() => { setNudges({ weekSeen: r.start }); nav('/week') }}
+    <button className="card" onClick={() => { setNudges({ plateSeen: r.start }); nav('/week') }}
       style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderRadius: 999, border: '1px solid var(--line)', textAlign: 'left', width: '100%' }}>
       {sparkle('var(--peach-soft)', 'var(--green)')}
       <span className="grow stack" style={{ gap: 0, minWidth: 0 }}>

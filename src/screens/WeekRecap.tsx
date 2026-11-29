@@ -77,6 +77,9 @@ export default function WeekRecap() {
     if (res === 'downloaded') toast(t('wkShareSaved'))
   }
 
+  const setNudges = useStore((s) => s.setNudges)
+  useEffect(() => { if (r && profile?.nudges?.plateSeen !== r.start) setNudges({ plateSeen: r.start }) }, [r?.start]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!profile || !targets) return null
   if (!r) return <Navigate to="/" replace />
 

@@ -35,7 +35,7 @@ export type Profile = {
   remindersAsked?: boolean
   /** When she went shopping with the list (ms, last 12), so reminders can learn when she usually shops */
   shopTimes?: number[]
-  nudges?: { off?: boolean; hiddenOn?: string; dismissed?: Record<string, string>; weekSeen?: string }
+  nudges?: { off?: boolean; hiddenOn?: string; dismissed?: Record<string, string>; weekSeen?: string; plateSeen?: string }
 }
 export type Pace = 'slower' | 'faster'
 
