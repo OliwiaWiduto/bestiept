@@ -19,7 +19,7 @@ export default function AddToPlanSheet({ recipe, open, onClose, initialDate, ini
   const [lastId, setLastId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (open && recipe) { setDate(initialDate ?? today()); setMeal(initialMeal ?? recipe.category); setServings(Math.max(recipe.servings, people)); setStage('pick'); setLeftoverDays([]); setLeftoverMeal('lunch') }
+    if (open && recipe) { setDate(initialDate ?? today()); setMeal(initialMeal ?? recipe.category); setServings(Math.max(recipe.servings, people)); setStage('pick'); setLeftoverDays([]) }
   }, [open, recipe, initialDate, initialMeal, people])
   if (!recipe) return null
 
@@ -47,7 +47,8 @@ export default function AddToPlanSheet({ recipe, open, onClose, initialDate, ini
           <button className="btn primary block" onClick={() => {
             const id = addPlan({ date, meal, recipeId: recipe.id, servings })
             setLastId(id)
-            if (extra >= 1) { setStage('leftovers'); setLeftoverDays([addDays(date, 1)]) } else { toast(t('addedToPlan')); onClose(); onAdded?.(date) }
+            // Leftovers of a dinner usually make tomorrow's lunch; anything else stays the same kind of meal (a snack stays a snack).
+            if (extra >= 1) { setStage('leftovers'); setLeftoverDays([addDays(date, 1)]); setLeftoverMeal(meal === 'dinner' ? 'lunch' : meal) } else { toast(t('addedToPlan')); onClose(); onAdded?.(date) }
           }}>{t('addToPlan')}</button>
         </>
       )}
@@ -67,11 +68,10 @@ export default function AddToPlanSheet({ recipe, open, onClose, initialDate, ini
               )
             })}
           </div>
-          <div className="between" style={{ gap: 12 }}>
-            <div className="chips" role="group">
-              {(['lunch', 'dinner'] as const).map((m) => <button key={m} className="chip" aria-pressed={leftoverMeal === m} onClick={() => setLeftoverMeal(m)}>{t(m === 'lunch' ? 'forLunch' : 'forDinner')}</button>)}
-            </div>
-            <span className="small muted" aria-live="polite" style={{ whiteSpace: 'nowrap' }}>{t('leftoversLeft', { n: leftoverDays.length, t: extra })}</span>
+          <span className="small muted" aria-live="polite">{t('leftoversLeft', { n: leftoverDays.length, t: extra })}</span>
+          <span className="label">{t('leftoversAs')}</span>
+          <div className="chips" role="group" aria-label={t('leftoversAs')}>
+            {MEALS.map((m) => <button key={m} className="chip" aria-pressed={leftoverMeal === m} onClick={() => setLeftoverMeal(m)}>{t(m)}</button>)}
           </div>
           <div className="row">
             <button className="btn secondary grow" onClick={() => { toast(t('addedToPlan')); onClose(); onAdded?.(date) }}>{t('notNow')}</button>

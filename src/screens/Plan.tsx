@@ -162,7 +162,7 @@ export default function Plan() {
 
 
       <RecipePicker open={!!pickFor} meal={pickFor?.meal} days={days} onClose={() => setPickFor(null)}
-        onPick={(r) => { setPlanDate(pickFor?.date); setPlanMeal(pickFor?.meal); setPickFor(null); setRecipe(r) }} />
+        onPick={(r) => { setPlanDate(pickFor?.date); setPlanMeal(undefined); setPickFor(null); setRecipe(r) }} />
       <AddToPlanSheet recipe={recipe} open={!!recipe} initialDate={planDate} initialMeal={planMeal} onClose={() => setRecipe(null)} />
     </main>
   )
@@ -175,7 +175,8 @@ function RecipePicker({ open, meal, days, onClose, onPick }: { open: boolean; me
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<Meal | 'all'>('all')
   const [openFor, setOpenFor] = useState<Meal | undefined>()
-  if (open && openFor !== meal) { setOpenFor(meal); setCat(meal && recipes.some((r) => r.category === meal) ? meal : 'all'); setQ('') }
+  // No filter picked for her: everything shows, and the chips are there if she wants them.
+  if (open && openFor !== meal) { setOpenFor(meal); setCat('all'); setQ('') }
   const query = q.trim().toLowerCase()
   const matches = (r: Recipe) => (cat === 'all' || r.category === cat) && (!query || r.title.toLowerCase().includes(query) || r.ingredients.some((i) => i.name.toLowerCase().includes(query)))
   const { recent, rest } = rankRecipes(withoutFriendsPicks(recipes).filter(matches), plan, days)
@@ -196,7 +197,7 @@ function RecipePicker({ open, meal, days, onClose, onPick }: { open: boolean; me
     </button>
   )
   return (
-    <Sheet open={open} onClose={() => { setOpenFor(undefined); onClose() }} title={meal ? t('pickFor', { meal: t(meal).toLowerCase() }) : t('pickRecipe')}>
+    <Sheet open={open} onClose={() => { setOpenFor(undefined); onClose() }} title={t('pickRecipe')}>
       <input className="input" placeholder={t('searchRecipes')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('searchRecipes')} />
       <div className="chips scroll" role="group">
         <button className="chip" aria-pressed={cat === 'all'} onClick={() => setCat('all')}>{t('all')}</button>
