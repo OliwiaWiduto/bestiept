@@ -371,7 +371,7 @@ input[type=number] { -moz-appearance: textfield; }
 .vr-serves button.on { background: var(--lime); border-color: var(--lime); color: var(--ink); }
 
 /* Your week on a plate: the weekly recap, full screen, tap through like stories. */
-.wk { position: fixed; inset: 0; z-index: 60; overflow: hidden; transition: background-color 400ms ease; }
+.wk { position: fixed; inset: 0; z-index: 60; overflow: hidden; overscroll-behavior: none; touch-action: pan-y; transition: background-color 400ms ease; }
 .wk-tap { position: absolute; top: 0; bottom: 0; border: none; background: transparent; padding: 0; z-index: 0; }
 .wk-body { position: relative; z-index: 1; pointer-events: none; height: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; box-sizing: border-box;
   padding: calc(env(safe-area-inset-top) + 14px) 22px calc(env(safe-area-inset-bottom) + 24px); }

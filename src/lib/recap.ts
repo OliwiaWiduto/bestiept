@@ -20,6 +20,24 @@ export type Quiz =
   | (Chart & { kind: 'zone'; zone: [number, number]; inZone: number; logged: number; overDays: string[]; correct: '0-2' | '3-4' | '5-7'; ideas: Idea[] })
   | (Chart & { kind: 'protein'; meal: Meal; line: number; hit: number; logged: number; correct: 'yes' | 'no'; ideas: Idea[] })
 
+/** Foods we can spot in what she logged (English or Polish), for the share card's persona. Same list as the reminders. */
+export const FUN_FOODS: { key: string; re: RegExp }[] = [
+  { key: 'oats', re: /\boats?\b|porridge|overnight oat|owsian|płatk\S* owsian/ },
+  { key: 'eggs', re: /\beggs?\b|omelet|frittata|shakshuka|jajk|jajecz|omlet/ },
+  { key: 'salmon', re: /salmon|łoso/ },
+  { key: 'chicken', re: /chicken|kurczak|kurczę/ },
+  { key: 'avocado', re: /avocado|awokado/ },
+  { key: 'berries', re: /berr|malin|borów|truskaw|jagod/ },
+  { key: 'yoghurt', re: /yog|skyr|jogurt/ },
+  { key: 'banana', re: /banana|banan/ },
+  { key: 'pasta', re: /pasta|spaghetti|penne|orzo|tagliatelle|makaron/ },
+  { key: 'coffee', re: /coffee|latte|cappuccino|flat white|espresso|americano|\bkaw/ },
+  { key: 'chocolate', re: /chocolate|\bchoc\b|nutella|czekolad/ },
+  { key: 'cottage', re: /cottage cheese|twaróg|twarog|serek wiejsk|serka wiejsk/ },
+]
+/** What the share card is about: her go-to meal, the food she couldn't stop eating, or how varied her week was. */
+export type ShareFacts = { meal?: { name: string; count: number; meal: Meal }; food?: { key: string; count: number }; distinct: number }
+
 export type Recap = {
   start: string
   days: string[]
@@ -32,6 +50,7 @@ export type Recap = {
   quizzes: Quiz[]
   /** Monday of the week she's planning next */
   planStart: string
+  share: ShareFacts
 }
 
 /** Bestie picks she's planned in the last three weeks go to the back of the queue. */
@@ -101,5 +120,15 @@ export function buildRecap(logs: LogEntry[], todayKey: string, targets: Macros, 
     }
   }
   const zoneDays = totals.filter((m, i) => full[i] && m.kcal >= zone[0] && m.kcal <= zone[1]).length
-  return { start, days, loggedDays, logged, proteinDays, zoneDays, topMeal, quizzes, planStart }
+  const foodCount: Record<string, number> = {}
+  for (const l of per.flat()) { const text = [l.name, ...l.items.map((x) => x.name)].join(' ').toLowerCase(); for (const f of FUN_FOODS) if (f.re.test(text)) foodCount[f.key] = (foodCount[f.key] ?? 0) + 1 }
+  const topFood = Object.entries(foodCount).sort((a, b) => b[1] - a[1])[0]
+  // The persona follows her go-to meal's food when it has one, otherwise the food she had most (3+ times).
+  const mealFood = topMeal && FUN_FOODS.find((f) => f.re.test(topMeal.name.toLowerCase()))
+  const share: ShareFacts = {
+    meal: topMeal ? { name: topMeal.name, count: topMeal.count, meal: topMeal.meal } : undefined,
+    food: mealFood ? { key: mealFood.key, count: foodCount[mealFood.key] ?? topMeal!.count } : topFood && topFood[1] >= 3 ? { key: topFood[0], count: topFood[1] } : undefined,
+    distinct: groups.size,
+  }
+  return { start, days, loggedDays, logged, proteinDays, zoneDays, topMeal, quizzes, planStart, share }
 }

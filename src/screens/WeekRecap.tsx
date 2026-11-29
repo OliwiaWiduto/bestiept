@@ -12,7 +12,7 @@ import { buildWeek, commitWeek, cuisinesFor, type Cook, type Draft, type Mood } 
 import { planPick } from '../components/Nudges'
 import { buzz, playSound } from '../lib/celebrate'
 import { fetchTheirDay, householdLink, useFamily } from '../lib/family'
-import { Icon, toast } from '../components/ui'
+import { Icon, Thumb, toast } from '../components/ui'
 import { makeWeekCard } from '../lib/weekCard'
 import { shareInviteCard } from '../lib/inviteCard'
 
@@ -25,7 +25,7 @@ const LIME: Theme = { bg: '#D8F37A', ink: '#313616', track: 'rgba(49,54,22,.2)' 
 const RED: Theme = { bg: '#D50042', ink: '#FFFFFF', track: 'rgba(255,255,255,.3)' }
 const CREAM: Theme = { bg: '#FFF8F3', ink: '#313616', track: 'rgba(49,54,22,.15)' }
 
-type Step = { id: 'cover' | 'win' | 'quiz' | 'tips' | 'intro' | 'meals' | 'cook' | 'mood' | 'done'; q?: number }
+type Step = { id: 'cover' | 'win' | 'quiz' | 'tips' | 'intro' | 'meals' | 'cook' | 'mood' | 'done' | 'share'; q?: number }
 const FIBRE_FOODS: { key: TKey; amount: TKey; g: number; img: string }[] = [
   { key: 'wkRaspberries', amount: 'wkHandful', g: 5, img: '/icons/fibre-raspberries.webp' },
   { key: 'wkChickpeas', amount: 'wkHalfTin', g: 5, img: '/icons/fibre-chickpeas.webp' },
@@ -60,15 +60,21 @@ export default function WeekRecap() {
   // Share my week: the card is drawn as soon as the recap opens, because phones only open the share sheet straight after a tap.
   const username = useFamily((s) => s.me?.username)
   const [card, setCard] = useState<File | null>(null)
+  const cardUrl = useMemo(() => (card ? URL.createObjectURL(card) : null), [card])
+  useEffect(() => () => { if (cardUrl) URL.revokeObjectURL(cardUrl) }, [cardUrl])
   useEffect(() => {
     if (!r) return
-    const rows = [
-      ...(r.proteinDays ? [{ label: t('wkShareProtein'), value: t('wkShareDaysN', { n: r.proteinDays }) }] : []),
-      ...(r.zoneDays ? [{ label: t('wkShareZone'), value: t('wkShareDaysN', { n: r.zoneDays }) }] : []),
-      ...(r.topMeal ? [{ label: t('wkGoTo'), value: r.topMeal.name }] : []),
-    ].slice(0, 3)
-    makeWeekCard({ range: `${fmt(r.days[0], lang, { day: 'numeric', month: 'short' })} – ${fmt(r.days[6], lang, { day: 'numeric', month: 'short' })}`, logged: r.logged,
-      dayLetters: r.days.map((d) => fmt(d, lang, { weekday: 'narrow' })), loggedDays: r.loggedDays, rows, username, t })
+    const sh = r.share
+    const food = sh.food?.key
+    const mealName = sh.meal ? sh.meal.name.trim().replace(/^./, (c) => c.toUpperCase()) : ''
+    const persona = food ? t(`wkP_${food}` as TKey) : sh.meal ? t('wkP_era', { meal: mealName.toLowerCase() }) : t('wkP_variety')
+    const quips = [t('wkQ1'), t('wkQ2'), t('wkQ3'), t('wkQ4')]
+    const quip = food ? t(`wkQ_${food}` as TKey) : sh.meal ? quips[(sh.meal.name.length + r.logged) % quips.length] : t('wkQ_variety', { n: sh.distinct })
+    const count = sh.meal ? t('wkShareCount', { meal: mealName, n: sh.meal.count }) : food && sh.food ? t('wkShareFoodCount', { n: sh.food.count }) : undefined
+    const chips = [r.proteinDays ? t('wkShareProteinChip', { n: r.proteinDays }) : '', r.zoneDays ? t('wkShareZoneChip', { n: r.zoneDays }) : ''].filter(Boolean)
+    const art = sh.meal ? (r.topMeal?.photo ? foodArt(sh.meal.name, sh.meal.meal) : foodArt(sh.meal.name, sh.meal.meal)) : food ? foodArt(food) : '/icons/dish-cutlery.png'
+    makeWeekCard({ range: `${fmt(r.days[0], lang, { day: 'numeric', month: 'short' })} – ${fmt(r.days[6], lang, { day: 'numeric', month: 'short' })}`,
+      persona, count, quip, chips, art, eyebrow: t('wkShareTitle'), footer: username ? `@${username} · BestiePT` : 'BestiePT' })
       .then(setCard).catch(() => {})
   }, [r, lang, username]) // eslint-disable-line react-hooks/exhaustive-deps
   const share = async () => {
@@ -92,14 +98,14 @@ export default function WeekRecap() {
   const steps: Step[] = [
     { id: 'cover' }, { id: 'win' },
     ...r.quizzes.flatMap((_, q) => [{ id: 'quiz', q }, { id: 'tips', q }] as Step[]),
-    { id: 'intro' }, { id: 'meals' }, { id: 'cook' }, { id: 'mood' }, { id: 'done' },
+    { id: 'intro' }, { id: 'meals' }, { id: 'cook' }, { id: 'mood' }, { id: 'done' }, { id: 'share' },
   ]
   const step = steps[Math.min(i, steps.length - 1)]
   const quiz: Quiz | undefined = step.q !== undefined ? r.quizzes[step.q] : undefined
   const theme = step.id === 'cover' ? GREEN : step.id === 'win' ? PINK : step.id === 'intro' ? RED : step.id === 'mood' ? PINK
-    : step.id === 'done' ? GREEN : step.id === 'meals' || step.id === 'cook' ? CREAM
+    : step.id === 'done' ? GREEN : step.id === 'share' ? PINK : step.id === 'meals' || step.id === 'cook' ? CREAM
     : quiz?.kind === 'fibre' ? LIME : quiz?.kind === 'zone' ? GREEN : PINK
-  const locked = (step.id === 'quiz' && !answers[step.q!]) || ['meals', 'cook', 'mood', 'done'].includes(step.id)
+  const locked = (step.id === 'quiz' && !answers[step.q!]) || ['meals', 'cook', 'mood', 'done', 'share'].includes(step.id)
   const go = (n: number) => { window.clearTimeout(timer.current); setI(Math.max(0, Math.min(steps.length - 1, n))) }
   const close = () => nav('/')
   const answer = (v: string) => {
@@ -152,7 +158,7 @@ export default function WeekRecap() {
             ))}</div>
             {r.topMeal && (
               <div className="wk-late wk-card" style={{ padding: 12, gap: 14 }}>
-                <img src={r.topMeal.photo ?? foodArt(r.topMeal.name, r.topMeal.meal)} alt="" style={{ width: 68, height: 68, borderRadius: 16, objectFit: r.topMeal.photo ? 'cover' : 'contain', background: r.topMeal.photo ? undefined : 'var(--track)', flex: 'none' }} />
+                <span style={{ flex: 'none', borderRadius: 16, overflow: 'hidden' }}><Thumb photo={r.topMeal.photo} size={68} cat={r.topMeal.meal} name={r.topMeal.name} /></span>
                 <span className="stack" style={{ gap: 2, minWidth: 0 }}>
                   <span className="caption" style={{ fontWeight: 600 }}>{t('wkGoTo')}</span>
                   <span className="wk-h" style={{ fontSize: 19, lineHeight: '24px', fontWeight: 700 }}>{r.topMeal.name}</span>
@@ -161,9 +167,6 @@ export default function WeekRecap() {
               </div>
             )}
             {r.proteinDays > 0 && <span className="wk-late wk-chip"><Icon name="sparkle" size={14} />{t(r.proteinDays === 1 ? 'wkProtein1' : 'wkProteinN', { n: r.proteinDays })}</span>}
-            <button className="wk-late wk-btn wk-press" disabled={!card} style={{ marginTop: 'auto', marginBottom: 8, background: 'transparent', color: '#D50042', border: '2px solid #D50042', opacity: card ? 1 : 0.5 }} onClick={share}>
-              <Icon name="share" size={20} />{t('wkShareMyWeek')}
-            </button>
           </div>
         )}
 
@@ -249,7 +252,7 @@ export default function WeekRecap() {
           <div key="mood" className="wk-fill" style={{ gap: 14, paddingTop: 28 }}>
             <span className="wk-in wk-eyebrow" style={{ color: '#D50042' }}>{t('wkPlanNext')}</span>
             <h2 className="wk-in wk-h" style={{ fontSize: 40, lineHeight: '42px' }}>{t('wkMood')}</h2>
-            <div className="stack wk-scroll" style={{ gap: 12, paddingTop: 12, overflowY: 'auto', minHeight: 0 }}>
+            <div className="stack wk-scroll" style={{ gap: 12, paddingTop: 12, overflowY: 'auto', overflowX: 'hidden', touchAction: 'pan-y', minHeight: 0 }}>
               {(['protein', 'quick', 'picks', ...cuisines] as Mood[]).map((m) => (
                 <button key={m} className="wk-press wk-pill" aria-pressed={mood === m} style={{ background: mood === m ? '#313616' : 'transparent', color: mood === m ? '#FFFCF6' : '#313616', flex: 'none' }} onClick={() => setMood(m)}>
                   {t(`wkMood_${m}` as TKey)}
@@ -261,7 +264,20 @@ export default function WeekRecap() {
         )}
 
         {step.id === 'done' && (
-          <DoneScreen drafts={result ?? []} cook={cook} ideas={Object.keys(added).length} onSee={() => { setPlanWeek(r.planStart); nav('/plan') }} />
+          <DoneScreen drafts={result ?? []} cook={cook} ideas={Object.keys(added).length} onNext={() => go(i + 1)} />
+        )}
+
+        {step.id === 'share' && (
+          <div key="share" className="wk-fill" style={{ gap: 12, paddingTop: 20, alignItems: 'center' }}>
+            <span className="wk-in wk-eyebrow" style={{ color: '#D50042', alignSelf: 'flex-start' }}>{t('wkOneLast')}</span>
+            <h2 className="wk-in wk-h" style={{ fontSize: 34, lineHeight: '36px', alignSelf: 'flex-start' }}>{t('wkShareHead')}</h2>
+            <div className="wk-pop" style={{ flex: '1 1 0', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6px 0' }}>
+              {cardUrl ? <img src={cardUrl} alt={t('wkShareTitle')} style={{ height: '100%', maxHeight: 460, aspectRatio: '9 / 16', borderRadius: 20, boxShadow: '0 14px 36px rgba(35,39,15,.28)', transform: 'rotate(-2deg)' }} />
+                : <span className="small muted">…</span>}
+            </div>
+            <button className="wk-btn wk-press" disabled={!card} style={{ alignSelf: 'stretch', background: '#D50042', color: '#fff', opacity: card ? 1 : 0.5 }} onClick={share}><Icon name="share" size={20} />{t('wkShareMyWeek')}</button>
+            <button className="wk-press" style={{ border: 'none', background: 'none', color: '#313616', fontWeight: 600, fontSize: 15, padding: 10 }} onClick={() => { setPlanWeek(r.planStart); nav('/plan') }}>{t('wkSeeMyPlan')}</button>
+          </div>
         )}
       </div>
     </div>
@@ -393,7 +409,7 @@ function IdeasScreen({ quiz, added, onAdd }: { quiz: Extract<Quiz, { ideas: Idea
   )
 }
 
-function DoneScreen({ drafts, cook, ideas, onSee }: { drafts: Draft[]; cook: Cook; ideas: number; onSee: () => void }) {
+function DoneScreen({ drafts, cook, ideas, onNext }: { drafts: Draft[]; cook: Cook; ideas: number; onNext: () => void }) {
   const t = useT()
   const lang = useStore((s) => s.lang)
   const days = [...new Set(drafts.map((d) => d.date))].sort()
@@ -405,15 +421,14 @@ function DoneScreen({ drafts, cook, ideas, onSee }: { drafts: Draft[]; cook: Coo
       <span className="wk-in wk-eyebrow" style={{ color: '#D8F37A' }}>{t('wkAllPlanned')}</span>
       <h2 className="wk-pop wk-h" style={{ fontSize: 36, lineHeight: '38px', transformOrigin: 'left center' }}>{t('wkSorted')}</h2>
       <p className="wk-in2" style={{ margin: 0, fontSize: 14, lineHeight: '20px', color: '#D7DCC2' }}>{summary}</p>
-      <div className="wk-scroll stack" style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', gap: 14, margin: '0 -4px', padding: '0 4px 8px' }}>
+      <div className="wk-scroll stack" style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehaviorX: 'none', touchAction: 'pan-y', gap: 14, paddingBottom: 8 }}>
         {days.map((d, k) => (
           <div key={d} className="wk-dot stack" style={{ gap: 6, animationDelay: `${200 + k * 80}ms` }}>
             <span style={{ fontSize: 12, lineHeight: '16px', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#D8F37A' }}>{fmt(d, lang, { weekday: 'long' })}</span>
             {drafts.filter((x) => x.date === d).sort((a, b) => ORDER.indexOf(a.meal) - ORDER.indexOf(b.meal)).map((x, j) => (
               <div key={j} className="row" style={{ gap: 12, padding: '6px 10px 6px 6px', borderRadius: 16, background: '#444A29' }}>
-                <span aria-hidden="true" style={{ width: 48, height: 48, flex: 'none', borderRadius: 12, overflow: 'hidden', background: x.cand.photo ? '#23270F' : '#F9D9E2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <img src={x.cand.photo ?? foodArt(x.cand.lib ? x.cand.lib.en.title : x.cand.title, x.cand.category)} alt="" style={x.cand.photo ? { width: '100%', height: '100%', objectFit: 'cover' } : { width: 40, height: 40, objectFit: 'contain' }} />
-                </span>
+                {/* Thumb loads her own photos from the cloud (they're stored as references, not images), else our drawing */}
+                <span style={{ flex: 'none', borderRadius: 12, overflow: 'hidden', background: '#F9D9E2' }}><Thumb photo={x.cand.photo} size={48} cat={x.cand.category} name={x.cand.lib ? x.cand.lib.en.title : x.cand.title} /></span>
                 <span className="grow stack" style={{ gap: 0, minWidth: 0 }}>
                   <span style={{ fontSize: 12, lineHeight: '16px', color: '#D7DCC2' }}>{t(x.meal)}</span>
                   <span style={{ fontSize: 14, lineHeight: '19px', fontWeight: 600 }}>{x.cand.lib ? x.cand.lib[lang].title : x.cand.title}</span>
@@ -425,7 +440,7 @@ function DoneScreen({ drafts, cook, ideas, onSee }: { drafts: Draft[]; cook: Coo
         ))}
       </div>
       <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: '18px', color: '#D7DCC2', textAlign: 'center' }}>{t('wkSwapInPlan')}</p>
-      <button className="wk-btn" style={{ background: '#D8F37A', color: '#313616', marginTop: 8, marginBottom: 4 }} onClick={onSee}>{t('wkSeeMyPlan')}</button>
+      <button className="wk-btn" style={{ background: '#D8F37A', color: '#313616', marginTop: 8, marginBottom: 4 }} onClick={onNext}>{t('next')}<Icon name="forward" size={20} sw={2.6} /></button>
     </div>
   )
 }

@@ -1,107 +1,115 @@
 /**
- * "My week on a plate" share card: the recap's win, drawn as a PNG for the phone's share sheet.
- * Pink like the invite card. Shared with shareInviteCard (share sheet, or a download on desktops).
+ * "My week on a plate" share card: story-sized (9:16), funny and about her, built around her go-to meal.
+ * Drawn as a PNG for the phone's share sheet (shared with shareInviteCard: share sheet, or a download on desktops).
  */
-type T = (key: any, vars?: Record<string, string | number>) => string
-
-const W = 340
-const PAD = 20
+const W = 360
+const H = 640
 const SCALE = 3
-const C = { pink: '#F9D9E2', cream: '#FFFCF6', ink: '#1B211C', muted: '#5C6258', green: '#313616', cherry: '#D50042', lime: '#D8F37A' }
+const C = { green: '#313616', deep: '#23270F', cream: '#FFFCF6', lime: '#D8F37A', pink: '#FF7A9C', soft: '#F9D9E2', muted: '#D7DCC2' }
 const DISPLAY = '"Bricolage Grotesque", system-ui, sans-serif'
 const SANS = 'Inter, system-ui, sans-serif'
 
 async function loadImg(src: string): Promise<HTMLImageElement | null> {
   try { const img = new Image(); img.src = src; await img.decode(); return img } catch { return null }
 }
-function fit(ctx: CanvasRenderingContext2D, text: string, family: string, weight: number, size: number, min: number, max: number) {
-  let s = size
-  for (; s > min; s -= 0.5) { ctx.font = `${weight} ${s}px ${family}`; if (ctx.measureText(text).width <= max) break }
-  ctx.font = `${weight} ${s}px ${family}`
-  return s
+/** Word-wrap to at most `lines` lines, shrinking the font until it fits. */
+function fitLines(ctx: CanvasRenderingContext2D, text: string, family: string, weight: number, size: number, min: number, max: number, lines: number) {
+  for (let s = size; s >= min; s -= 1) {
+    ctx.font = `${weight} ${s}px ${family}`
+    const out: string[] = []
+    let cur = ''
+    for (const w of text.split(/\s+/)) {
+      const next = cur ? `${cur} ${w}` : w
+      if (ctx.measureText(next).width <= max || !cur) cur = next
+      else { out.push(cur); cur = w }
+    }
+    if (cur) out.push(cur)
+    if (out.length <= lines && out.every((l) => ctx.measureText(l).width <= max)) return { size: s, lines: out }
+  }
+  ctx.font = `${weight} ${min}px ${family}`
+  return { size: min, lines: [text] }
 }
 
 export type WeekCardData = {
   range: string
-  logged: number
-  dayLetters: string[]
-  loggedDays: boolean[]
-  rows: { label: string; value: string }[]
-  username?: string | null
-  t: T
+  /** Big funny title, e.g. "Salmon Season" */
+  persona: string
+  /** e.g. "Salmon poke bowl × 4 this week" */
+  count?: string
+  /** The joke, on a lime sticker */
+  quip: string
+  /** Up to two small extras, e.g. "5 protein-goal days 💪" */
+  chips: string[]
+  art: string
+  eyebrow: string
+  footer: string
 }
 
 export async function makeWeekCard(d: WeekCardData): Promise<File> {
-  await Promise.all([document.fonts.load(`800 26px ${DISPLAY}`), document.fonts.load(`400 14px ${SANS}`), document.fonts.load(`600 14px ${SANS}`)]).catch(() => {})
-  const [veg, fish] = await Promise.all([loadImg('/icons/cat-fruitveg.png'), loadImg('/icons/cat-meatfish.png')])
-  const rowH = 52
-  const H = 28 + 18 + 14 + 32 + 22 + 14 + 108 + 16 + 34 + 20 + d.rows.length * (rowH + 8) + 12 + (d.username ? 40 : 18) + 16
+  await Promise.all([document.fonts.load(`800 40px ${DISPLAY}`), document.fonts.load(`600 14px ${SANS}`), document.fonts.load(`700 14px ${SANS}`)]).catch(() => {})
+  const [art, veg, fish] = await Promise.all([loadImg(d.art), loadImg('/icons/cat-fruitveg.png'), loadImg('/icons/cat-meatfish.png')])
   const canvas = document.createElement('canvas')
   canvas.width = W * SCALE
-  canvas.height = Math.ceil(H * SCALE)
+  canvas.height = H * SCALE
   const ctx = canvas.getContext('2d')!
   ctx.scale(SCALE, SCALE)
-  ctx.fillStyle = C.pink
+  ctx.fillStyle = C.green
   ctx.fillRect(0, 0, W, H)
   ctx.textBaseline = 'middle'
+  ctx.textAlign = 'center'
 
-  // A couple of our crayon foods tucked in the corner.
-  if (veg) { ctx.save(); ctx.translate(W - 58, 92); ctx.rotate(0.38); ctx.drawImage(veg, -42, -42, 84, 84); ctx.restore() }
-  if (fish) { ctx.save(); ctx.translate(W - 112, 150); ctx.rotate(-0.2); ctx.drawImage(fish, -30, -30, 60, 60); ctx.restore() }
+  // Little crayon friends in the corners.
+  if (veg) { ctx.save(); ctx.translate(318, 74); ctx.rotate(0.45); ctx.globalAlpha = 0.95; ctx.drawImage(veg, -38, -38, 76, 76); ctx.restore() }
+  if (fish) { ctx.save(); ctx.translate(46, 560); ctx.rotate(-0.25); ctx.drawImage(fish, -32, -32, 64, 64); ctx.restore() }
 
-  let y = 28
-  ctx.fillStyle = C.green; ctx.font = `800 14px ${DISPLAY}`
-  ctx.fillText('BestiePT', PAD, y + 9)
-  y += 18 + 14
-  fit(ctx, d.t('wkShareTitle'), DISPLAY, 800, 28, 18, W - PAD * 2 - 70)
+  ctx.fillStyle = C.lime; ctx.font = `700 12px ${SANS}`
+  ctx.fillText(d.eyebrow.toUpperCase(), W / 2, 40)
+  ctx.fillStyle = C.muted; ctx.font = `600 12px ${SANS}`
+  ctx.fillText(d.range, W / 2, 60)
+
+  // The meal, big, on a cream plate.
+  const cy = 182
+  ctx.beginPath(); ctx.arc(W / 2, cy, 98, 0, Math.PI * 2); ctx.fillStyle = C.cream; ctx.fill()
+  ctx.beginPath(); ctx.arc(W / 2, cy, 86, 0, Math.PI * 2); ctx.strokeStyle = C.soft; ctx.lineWidth = 3; ctx.stroke()
+  if (art) { const s = 150; ctx.drawImage(art, W / 2 - s / 2, cy - s / 2, s, s) }
+
+  let y = 316
+  ctx.fillStyle = C.cream
+  const head = fitLines(ctx, d.persona, DISPLAY, 800, 44, 26, W - 48, 2)
+  head.lines.forEach((l, i) => ctx.fillText(l, W / 2, y + i * (head.size + 2)))
+  y += head.lines.length * (head.size + 2) + 8
+  if (d.count) {
+    ctx.fillStyle = C.pink
+    const c = fitLines(ctx, d.count, SANS, 700, 17, 12, W - 48, 1)
+    ctx.fillText(c.lines[0], W / 2, y)
+    y += 34
+  } else y += 10
+
+  // The joke, on a slightly wonky lime sticker.
+  ctx.save()
+  ctx.translate(W / 2, y + 22)
+  ctx.rotate(-0.035)
+  const q = fitLines(ctx, d.quip, DISPLAY, 700, 18, 12, W - 90, 2)
+  ctx.font = `700 ${q.size}px ${DISPLAY}`
+  const qw = Math.max(...q.lines.map((l) => ctx.measureText(l).width)) + 36
+  const qh = q.lines.length * (q.size + 4) + 22
+  ctx.beginPath(); ctx.roundRect(-qw / 2, -qh / 2, qw, qh, 16); ctx.fillStyle = C.lime; ctx.fill()
   ctx.fillStyle = C.green
-  ctx.fillText(d.t('wkShareTitle'), PAD, y + 16)
-  y += 32
-  ctx.fillStyle = C.cherry; ctx.font = `600 13px ${SANS}`
-  ctx.fillText(d.range, PAD, y + 11)
-  y += 22 + 14
+  q.lines.forEach((l, i) => ctx.fillText(l, 0, -((q.lines.length - 1) * (q.size + 4)) / 2 + i * (q.size + 4)))
+  ctx.restore()
+  y += 22 + qh / 2 + 28
 
-  // The big number.
-  ctx.fillStyle = C.cherry
-  ctx.font = `800 108px ${DISPLAY}`
-  const big = String(d.logged)
-  ctx.fillText(big, PAD - 4, y + 54)
-  const bw = ctx.measureText(big).width
-  ctx.font = `800 46px ${DISPLAY}`
-  ctx.fillText('/7', PAD - 4 + bw + 2, y + 72)
-  ctx.fillStyle = C.green
-  fit(ctx, d.t('wkShareDays'), DISPLAY, 700, 20, 13, W - PAD - (PAD + bw + 64))
-  ctx.fillText(d.t('wkShareDays'), PAD + bw + 64, y + 72)
-  y += 108 + 16
-
-  // One dot per day.
-  const gap = (W - PAD * 2 - 34 * 7) / 6
-  d.dayLetters.forEach((l, i) => {
-    const cx = PAD + 17 + i * (34 + gap), cy = y + 17
-    ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2)
-    if (d.loggedDays[i]) { ctx.fillStyle = C.cherry; ctx.fill() } else { ctx.strokeStyle = C.cherry; ctx.lineWidth = 2; ctx.stroke() }
-    ctx.fillStyle = d.loggedDays[i] ? '#FFFFFF' : C.cherry; ctx.font = `700 13px ${SANS}`; ctx.textAlign = 'center'
-    ctx.fillText(l, cx, cy + 0.5); ctx.textAlign = 'left'
-  })
-  y += 34 + 20
-
-  for (const r of d.rows) {
-    ctx.beginPath(); ctx.roundRect(PAD, y, W - PAD * 2, rowH, 18); ctx.fillStyle = C.cream; ctx.fill()
-    ctx.fillStyle = C.muted; ctx.font = `600 12px ${SANS}`
-    ctx.fillText(r.label, PAD + 16, y + 17)
-    ctx.fillStyle = C.ink
-    fit(ctx, r.value, DISPLAY, 700, 16, 11, W - PAD * 2 - 32)
-    ctx.fillText(r.value, PAD + 16, y + 35)
-    y += rowH + 8
+  // Small extras.
+  ctx.font = `600 13px ${SANS}`
+  for (const chip of d.chips.slice(0, 2)) {
+    const cw = ctx.measureText(chip).width + 28
+    ctx.beginPath(); ctx.roundRect(W / 2 - cw / 2, y, cw, 32, 16); ctx.fillStyle = C.deep; ctx.fill()
+    ctx.fillStyle = C.cream; ctx.fillText(chip, W / 2, y + 16.5)
+    y += 40
   }
-  y += 12 - 8
 
-  if (d.username) {
-    ctx.beginPath(); ctx.roundRect(PAD, y, W - PAD * 2, 36, 18); ctx.fillStyle = C.green; ctx.fill()
-    ctx.fillStyle = C.lime
-    fit(ctx, d.t('wkShareFooter', { username: d.username }), SANS, 600, 13, 10, W - PAD * 2 - 24)
-    ctx.textAlign = 'center'; ctx.fillText(d.t('wkShareFooter', { username: d.username }), W / 2, y + 18.5); ctx.textAlign = 'left'
-  }
+  ctx.fillStyle = C.lime; ctx.font = `800 15px ${DISPLAY}`
+  ctx.fillText(d.footer, W / 2, H - 34)
 
   const blob: Blob = await new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/png'))
   return new File([blob], 'my-week-on-a-plate.png', { type: 'image/png' })
