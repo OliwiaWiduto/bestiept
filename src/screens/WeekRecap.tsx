@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { cookingFor } from '../lib/sync'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useStore } from '../store'
 import { useUI } from '../ui-state'
@@ -115,7 +116,7 @@ export default function WeekRecap() {
   }
   const planIt = () => {
     const s = useStore.getState()
-    const drafts = buildWeek({ start: r.planStart, meals, cook, mood, recipes: s.recipes, lang: s.lang, plan: s.plan, shop: s.shopping, targets: [targets, ...(partnerTargets ? [partnerTargets] : [])], household: profile.household ?? 1, today: now })
+    const drafts = buildWeek({ start: r.planStart, meals, cook, mood, recipes: s.recipes, lang: s.lang, plan: s.plan, shop: s.shopping, targets: [targets, ...(partnerTargets ? [partnerTargets] : [])], household: cookingFor(s), today: now })
     commitWeek(drafts, s)
     setResult(drafts)
     playSound('goal'); buzz('goal')

@@ -131,3 +131,13 @@ import { buildList, DEFAULT_STAPLES } from '../src/lib/shopping'
   const got = probably.map((l) => l.name).sort().join(', ')
   if (got !== 'olive oil, pepper, salt' || !need.some((l) => /red pepper/.test(l.name))) { console.log('FAILED staples on the list:', got, '| need:', need.map((l) => l.name).join(', ')); process.exit(1) } else console.log('ok staples on the list')
 }
+// Which planned meals were made: a log of that recipe within 6 days either side; one log makes one meal.
+import { madeMeals } from '../src/lib/made'
+{
+  const P = (id: string, date: string, recipeId: string, leftoverOf?: string) => ({ id, date, meal: 'dinner', recipeId, servings: 1, leftoverOf } as any)
+  const L = (id: string, date: string, recipeId: string) => ({ id, date, meal: 'dinner', name: '', recipeId, items: [], createdAt: 1 } as any)
+  const plan = [P('mon', '2026-11-23', 'soup'), P('thu', '2026-11-26', 'soup'), P('wed', '2026-11-25', 'curry'), P('thuL', '2026-11-26', 'curry', 'wed'), P('fri', '2026-11-27', 'pasta')]
+  const made = madeMeals(plan, [L('a', '2026-11-23', 'soup'), L('b', '2026-11-23', 'curry')])
+  const want = ['mon', 'thuL', 'wed'].join()
+  if ([...made].sort().join() !== want) { console.log('FAILED made meals', [...made].sort().join(), 'want', want); process.exit(1) } else console.log('ok made meals')
+}

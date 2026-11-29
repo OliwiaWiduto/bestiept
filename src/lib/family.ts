@@ -173,7 +173,7 @@ export async function fetchTheirPlan(owner: string, from: string, to: string): P
 }
 
 /** Meal plans of people who share their shopping list with me, for the week starting `start`. */
-export function useFamilyLists(start: string): { person: Person; plan: PlanItem[] }[] {
+export function useFamilyLists(start: string, until?: string): { person: Person; plan: PlanItem[] }[] {
   const links = useFamily((s) => s.links)
   const theirs = useFamily((s) => s.theirs)
   const [out, setOut] = useState<{ person: Person; plan: PlanItem[] }[]>([])
@@ -183,10 +183,10 @@ export function useFamilyLists(start: string): { person: Person; plan: PlanItem[
     if (!people.length) { setOut([]); return }
     let alive = true
     const end = new Date(start + 'T12:00:00'); end.setDate(end.getDate() + 6)
-    const to = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`
+    const to = until ?? `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`
     Promise.all(people.map(async (person) => ({ person, plan: await fetchTheirPlan(person.id, start, to) }))).then((r) => { if (alive) setOut(r) })
     return () => { alive = false }
-  }, [links, theirs, start])
+  }, [links, theirs, start, until])
   return out
 }
 

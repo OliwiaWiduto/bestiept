@@ -124,6 +124,10 @@ export type ShoppingState = {
   onlyFor?: string[]
   /** "Already in your cupboard?" items she's confirmed before shopping, as week:key (asked once a week per item) */
   cupboardChecked?: string[]
+  /** Meals from earlier she didn't get to but still wants to shop for (plan item ids) */
+  alsoFor?: string[]
+  /** How many people a shared plan cooks for: one number for the household, kept on the shared list so both phones agree */
+  people?: number
 }
 
 export type WeightEntry = { date: string; kg: number }

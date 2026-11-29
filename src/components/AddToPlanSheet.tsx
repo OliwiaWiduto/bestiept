@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { cookingFor } from '../lib/sync'
 import { useStore } from '../store'
 import { useT } from '../i18n'
 import { MEALS, type Meal, type Recipe } from '../types'
@@ -12,7 +13,7 @@ export default function AddToPlanSheet({ recipe, open, onClose, initialDate, ini
   const [date, setDate] = useState(initialDate ?? today())
   const [meal, setMeal] = useState<Meal>('dinner')
   const [servings, setServings] = useState(2)
-  const people = useStore((st) => st.profile?.household ?? 1)
+  const people = useStore(cookingFor)
   const [leftoverDays, setLeftoverDays] = useState<string[]>([])
   const [leftoverMeal, setLeftoverMeal] = useState<Meal>('lunch')
   const [stage, setStage] = useState<'pick' | 'leftovers'>('pick')

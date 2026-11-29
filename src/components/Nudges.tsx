@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
+import { cookingFor } from '../lib/sync'
 import { useStore } from '../store'
 import { useT } from '../i18n'
 import type { Meal } from '../types'
@@ -13,7 +14,7 @@ export function planPick(libId: string, date: string, meal: Meal) {
   const s = useStore.getState()
   const copy = ownCopy(libId, s.recipes, s.lang, s.saveRecipe)
   if (!copy) return
-  s.addPlan({ date, meal, recipeId: copy.id, servings: s.profile?.household ?? 1 })
+  s.addPlan({ date, meal, recipeId: copy.id, servings: cookingFor(s) })
 }
 
 const sparkle = (bg: string, color: string) => (

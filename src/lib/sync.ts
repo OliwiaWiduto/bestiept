@@ -33,6 +33,18 @@ type Household = { linkId: string; partners: string[]; list: SharedList | null }
 type SharedList = Omit<ShoppingState, 'shoppingMode' | 'onlyFor'>
 let household: Household | null = null
 export const inHousehold = () => !!household
+type CookState = { profile: { household?: number } | null; shopping: ShoppingState }
+/** How many she cooks for. Planning together, it's one number for the household (at least everyone in it). */
+export const cookingFor = (s: CookState): number => {
+  const own = s.profile?.household ?? 1
+  return household ? s.shopping.people ?? Math.max(own, household.partners.length + 1) : own
+}
+/** Change it: for the household too when she plans with someone, so it's the same on both phones. */
+export function setCookingFor(n: number) {
+  const s = useStore.getState()
+  if (s.profile) s.updateProfile({ ...s.profile, household: n }, false)
+  if (household) s.setShopping({ people: n })
+}
 const sharedList = (s: ShoppingState): SharedList => { const { shoppingMode: _m, onlyFor: _o, ...rest } = s; return rest } // eslint-disable-line @typescript-eslint/no-unused-vars
 
 async function findHousehold(uid: string): Promise<Omit<Household, 'list'> | null> {

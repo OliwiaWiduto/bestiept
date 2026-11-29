@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
+import { cookingFor, setCookingFor } from '../lib/sync'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
 import { useRecipes, withoutFriendsPicks } from '../lib/recipeLang'
@@ -18,8 +19,8 @@ import { localise } from '../lib/recipeLang'
 export default function Plan() {
   const t = useT()
   const nav = useNavigate()
-  const { plan, removePlan, updatePlan, profile, updateProfile, targets } = useStore()
-  const people = profile?.household ?? 1
+  const { plan, removePlan, updatePlan, profile, targets } = useStore()
+  const people = useStore(cookingFor)
   const [peopleOpen, setPeopleOpen] = useState(false)
   const recipes = useRecipes()
   const { planWeek, setPlanWeek } = useUI()
@@ -171,7 +172,7 @@ export default function Plan() {
       <Sheet open={peopleOpen} onClose={() => setPeopleOpen(false)} title={t('householdQ')}>
         <p className="muted" style={{ margin: 0 }}>{t('householdHint')}</p>
         <div className="between"><span className="label">{t('people')}</span>
-          <Stepper value={people} onChange={(n) => profile && updateProfile({ ...profile, household: n }, false)} min={1} label={t('people')} /></div>
+          <Stepper value={people} onChange={(n) => setCookingFor(n)} min={1} label={t('people')} /></div>
         <button className="btn primary block" onClick={() => setPeopleOpen(false)}>{t('done')}</button>
       </Sheet>
 

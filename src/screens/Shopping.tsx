@@ -4,7 +4,8 @@ import { localise, useRecipes } from '../lib/recipeLang'
 import { useUI } from '../ui-state'
 import { useNavigate } from 'react-router-dom'
 import { useT } from '../i18n'
-import { fmt, today, weekDays, weekStart } from '../lib/dates'
+import { addDays, daysBetween, fmt, today, weekStart } from '../lib/dates'
+import { madeMeals } from '../lib/made'
 import { plBasic } from '../lib/plNames'
 import { buildList, categorise, CATEGORIES, CATEGORY_ICON, displayAmount, type ShoppingLine } from '../lib/shopping'
 import { formatAmount, parseIngredient, uid } from '../lib/util'
@@ -57,10 +58,19 @@ export default function Shopping() {
   // The recipes as saved and in both languages: a household list's ticks match whichever language each of us reads it in.
   const rawRecipes = useStore((s) => s.recipes)
   const keyFrom = useMemo(() => ({ raw: rawRecipes, alts: (['en', 'pl'] as const).map((l) => rawRecipes.map((r) => localise(r, l))) }), [rawRecipes])
-  const planWeek = weekStart(today())
-  const days = weekDays(planWeek)
-  const weekPlan = useMemo(() => plan.filter((p) => days.includes(p.date)), [plan, days])
-  const family = useFamilyLists(planWeek)
+  // The list is for what's coming up: today and the 7 days after, whatever day of the week it is
+  // (on a Sunday night that's next week). Meals she's already made (logged or cooked) are left off.
+  const now = today()
+  const planWeek = weekStart(now) // ticks are still saved under the week, which reminders read
+  const until = addDays(now, 7)
+  const logs = useStore((s) => s.logs)
+  const made = useMemo(() => madeMeals(plan, logs), [plan, logs])
+  const comingUp = useMemo(() => plan.filter((p) => p.date >= now && p.date <= until && !made.has(p.id)), [plan, made, now]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Meals from the last week she didn't get to: she can add them back to the list.
+  const missed = useMemo(() => plan.filter((p) => !p.leftoverOf && p.date < now && p.date >= addDays(now, -7) && !made.has(p.id)).sort((a, b) => a.date.localeCompare(b.date)), [plan, made, now]) // eslint-disable-line react-hooks/exhaustive-deps
+  const alsoFor = (shopping.alsoFor ?? []).filter((id) => missed.some((p) => p.id === id))
+  const weekPlan = useMemo(() => [...comingUp, ...missed.filter((p) => alsoFor.includes(p.id))], [comingUp, missed, alsoFor.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  const family = useFamilyLists(now, until)
   const [skip, setSkip] = useState<Record<string, boolean>>({})
   const allPlan = useMemo(() => [...weekPlan, ...family.flatMap((f) => (skip[f.person.id] ? [] : f.plan))], [weekPlan, family, skip])
   // Shopping for just a few of the week's meals?
@@ -87,13 +97,17 @@ export default function Shopping() {
     return [...add, ...shopping.extras]
   }
 
-  // Ticks on planned items are for this week; her own items stay ticked (and on the list until ticked) whatever the week.
+  // Ticks on planned items are saved under this week; her own items stay ticked (and on the list until ticked) whatever the week.
+  // A tick from last week still counts for 6 days after she bought it, so Sunday's shop is still ticked on Monday.
+  const prevWeek = addDays(planWeek, -7)
   const tk = (key: string) => (key.startsWith('extra:') ? key : `${planWeek}:${key}`)
+  const tkPrev = (key: string) => `${prevWeek}:${key}`
   const altsOf = useMemo(() => new Map([...need, ...probably].map((l) => [l.key, l.alts ?? []])), [need, probably])
+  const boughtLately = (key: string) => { const d = shopping.lastBought[key]; return !!d && daysBetween(d, now) <= 6 }
   // Ticked under its key, or (ticked before keys matched across languages) under the same line's key in either language.
-  const isTicked = (key: string) => shopping.ticked[tk(key)]
+  const isTicked = (key: string): boolean => shopping.ticked[tk(key)]
     ?? (key.startsWith('extra:') ? Object.entries(shopping.ticked).some(([k, v]) => v && k.endsWith(':' + key)) // ticked before, under a week
-      : (altsOf.get(key) ?? []).some((a) => shopping.ticked[tk(a)]))
+      : (altsOf.get(key) ?? []).some((a) => shopping.ticked[tk(a)]) || ([key, ...(altsOf.get(key) ?? [])].some((k) => shopping.ticked[tkPrev(k)]) && boughtLately(key)))
   // A shopping trip: starting shopping, or the first tick in 3 hours. Kept so reminders come when she usually shops.
   const noteTrip = () => {
     const p = useStore.getState().profile
@@ -105,6 +119,7 @@ export default function Shopping() {
     if (on) noteTrip()
     const ticked = { ...shopping.ticked, [tk(key)]: on }
     for (const a of altsOf.get(key) ?? []) delete ticked[tk(a)]
+    if (!on) for (const k of [key, ...(altsOf.get(key) ?? [])]) delete ticked[tkPrev(k)]
     setShopping({
       ticked,
       lastBought: on ? { ...shopping.lastBought, [key]: today() } : shopping.lastBought,
@@ -112,7 +127,9 @@ export default function Shopping() {
     })
   }
   // Planned items she deleted from the list text this week
-  const hidden = new Set((shopping.hidden ?? []).filter((h) => h.startsWith(planWeek + ':')).map((h) => h.slice(planWeek.length + 1)))
+  // Each is saved with the day it was taken off (older ones with their week's Monday) and lasts a week.
+  const recentMark = (m: string) => m.slice(0, 10) >= addDays(now, -6) && m[10] === ':'
+  const hidden = new Set((shopping.hidden ?? []).filter(recentMark).map((h) => h.slice(11)))
   const visible = need.filter((l) => !hidden.has(l.key))
   type Item = { key: string; name: string; amount: string; category: ShoppingLine['category']; text: string }
   const items: Item[] = [
@@ -145,7 +162,7 @@ export default function Shopping() {
     const planned = new Map(need.map((l) => [plannedText(displayAmount(l, t.lang), l.name, t.lang).toLowerCase(), l.key]))
     const nextHidden = new Set(shopping.hidden ?? [])
     for (const [txt, key] of planned) {
-      if (wanted.has(txt)) { nextHidden.delete(`${planWeek}:${key}`); wanted.delete(txt) } else nextHidden.add(`${planWeek}:${key}`)
+      if (wanted.has(txt)) { for (const h of [...nextHidden]) if (h.slice(11) === key) nextHidden.delete(h); wanted.delete(txt) } else nextHidden.add(`${now}:${key}`)
     }
     // Matches the item in any of its languages, in case its translation arrived while she was typing.
     const keep = shopping.extras.filter((e) => {
@@ -167,9 +184,9 @@ export default function Shopping() {
     const before = { hidden: shopping.hidden ?? [], extras: shopping.extras, ticked: shopping.ticked, shoppingMode: shopping.shoppingMode }
     const keys = inBasket.map((i) => i.key)
     const ticked = { ...shopping.ticked }
-    for (const k of keys) delete ticked[tk(k)]
-    const nextHidden = new Set(shopping.hidden ?? [])
-    for (const k of keys) if (!k.startsWith('extra:')) nextHidden.add(`${planWeek}:${k}`)
+    for (const k of keys) { delete ticked[tk(k)]; delete ticked[tkPrev(k)] }
+    const nextHidden = new Set((shopping.hidden ?? []).filter(recentMark))
+    for (const k of keys) if (!k.startsWith('extra:')) nextHidden.add(`${now}:${k}`)
     setShopping({
       ticked,
       hidden: [...nextHidden],
@@ -203,7 +220,7 @@ export default function Shopping() {
   const startShopping = () => {
     commit()
     const asked = new Set(shopping.cupboardChecked ?? [])
-    const toCheck = probably.filter((l) => !asked.has(`${planWeek}:${l.key}`))
+    const toCheck = probably.filter((l) => ![...asked].some((a) => recentMark(a) && a.slice(11) === l.key))
     if (toCheck.length) { setOutNow(new Set()); setCupboard(toCheck) } else goShopping()
   }
   const row = (key: string, name: string, amount: string, caption: string, last: boolean) => {
@@ -247,9 +264,28 @@ export default function Shopping() {
       </div>
       {!shoppingNow && (
         <div className="stack" style={{ gap: 8 }}>
-          <span className="small muted">{t(hint)}</span>
+          <span className="small muted">{t(hint)}{hint !== 'listHintNoPlan' && ` ${t('listCovers', { to: fmt(until, t.lang, { weekday: 'short', day: 'numeric', month: 'short' }) })}`}</span>
           {hint === 'listHintNoPlan' && <button className="btn secondary small" style={{ alignSelf: 'flex-start' }} onClick={() => nav('/plan')}>{t('planMeals')}</button>}
         </div>
+      )}
+      {!shoppingNow && missed.length > 0 && (
+        <section className="stack" style={{ gap: 8, background: 'var(--butter-soft)', borderRadius: 24, padding: 16 }}>
+          <h2 className="heading" style={{ fontSize: 17 }}>{t('stillToMake')}</h2>
+          <span className="small" style={{ marginTop: -4 }}>{t('stillToMakeHint')}</span>
+          <div className="chips" role="group" style={{ flexWrap: 'wrap' }}>
+            {missed.map((p) => {
+              const on = alsoFor.includes(p.id)
+              const title = recipes.find((r) => r.id === p.recipeId)?.title
+              if (!title) return null
+              return (
+                <button key={p.id} className="chip" aria-pressed={on} style={{ height: 'auto', minHeight: 36, padding: '6px 14px', background: on ? undefined : 'var(--surface-raised)' }}
+                  onClick={() => setShopping({ alsoFor: on ? alsoFor.filter((x) => x !== p.id) : [...alsoFor, p.id] })}>
+                  {on && <Icon name="check" size={14} sw={2.5} />}{title} · {fmt(p.date, t.lang, { weekday: 'short' })}
+                </button>
+              )
+            })}
+          </div>
+        </section>
       )}
       {!shoppingNow && text.trim() !== '' && (
         <button className="btn primary block sticky-start" onClick={startShopping}>
@@ -277,8 +313,8 @@ export default function Shopping() {
         )}
         </div>
         <button className="btn primary block" onClick={() => {
-          const asked = (cupboard ?? []).map((l) => `${planWeek}:${l.key}`)
-          const prev = (shopping.cupboardChecked ?? []).filter((k) => k.startsWith(planWeek + ':'))
+          const asked = (cupboard ?? []).map((l) => `${now}:${l.key}`)
+          const prev = (shopping.cupboardChecked ?? []).filter(recentMark)
           setShopping({ extras: markOut((cupboard ?? []).filter((l) => outNow.has(l.key))), cupboardChecked: [...prev, ...asked] })
           setCupboard(null)
           goShopping()
