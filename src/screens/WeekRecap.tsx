@@ -253,7 +253,7 @@ export default function WeekRecap() {
             <span className="wk-in wk-eyebrow" style={{ color: '#D50042' }}>{t('wkPlanNext')}</span>
             <h2 className="wk-in wk-h" style={{ fontSize: 40, lineHeight: '42px' }}>{t('wkMood')}</h2>
             <div className="stack wk-scroll" style={{ gap: 12, paddingTop: 12, overflowY: 'auto', overflowX: 'hidden', touchAction: 'pan-y', minHeight: 0 }}>
-              {(['protein', 'quick', 'picks', ...cuisines] as Mood[]).map((m) => (
+              {(['protein', 'quick', 'picks', 'busy', ...cuisines] as Mood[]).map((m) => (
                 <button key={m} className="wk-press wk-pill" aria-pressed={mood === m} style={{ background: mood === m ? '#313616' : 'transparent', color: mood === m ? '#FFFCF6' : '#313616', flex: 'none' }} onClick={() => setMood(m)}>
                   {t(`wkMood_${m}` as TKey)}
                 </button>

@@ -5,7 +5,7 @@ import { proteinShare } from './nudges'
 import { weekShuffle } from './recap'
 
 // Plans a week from her own recipes and the Bestie picks.
-// - Her mood (high protein, quick, Bestie picks or a cuisine) narrows the choice; if too few match, everything counts.
+// - Her mood (high protein, quick, Bestie picks, Busy babe or a cuisine) narrows the choice; if too few match, everything counts.
 // - Each meal aims for its share of her calories, and main meals for about a quarter of her protein (the Healthy choices rule).
 //   Shared households: dinners also have to fit the other person's targets when they share macros.
 // - Rotates week to week: anything planned in the last three weeks goes to the back, and the order shuffles each week.
@@ -13,7 +13,7 @@ import { weekShuffle } from './recap'
 // - Never touches a meal that's already planned, whoever planned it.
 
 export type Cook = 'daily' | 'other' | 'twice'
-export type Mood = 'protein' | 'quick' | 'picks' | Cuisine
+export type Mood = 'protein' | 'quick' | 'picks' | 'busy' | Cuisine
 export type Cuisine = 'italian' | 'mexican' | 'asian' | 'indian'
 
 export const CUISINES: { id: Cuisine; re: RegExp }[] = [
@@ -53,6 +53,7 @@ function moodOk(c: Cand, mood: Mood): boolean {
   if (mood === 'protein') return highProtein(c)
   if (mood === 'quick') return c.quick
   if (mood === 'picks') return c.lib ? !isBusy(c.lib) : !!c.recipe?.libId && !isBusy(libById(c.recipe.libId))
+  if (mood === 'busy') return c.lib ? isBusy(c.lib) : isBusy(libById(c.recipe?.libId))
   return CUISINES.find((x) => x.id === mood)!.re.test(c.text)
 }
 
@@ -80,15 +81,21 @@ export function buildWeek(o: PlanInput): Draft[] {
   const libOf = new Map(o.recipes.filter((r) => r.libId).map((r) => [r.id, r.libId!]))
   const recent = new Set(o.plan.filter((p) => p.date >= addDays(o.today, -21)).map((p) => libOf.get(p.recipeId) ?? p.recipeId))
   const taken = (date: string, meal: Meal) => o.plan.some((p) => p.date === date && p.meal === meal)
-  const used = new Set<string>()
+  const used = new Map<string, number>() // times each is already in this week
   const days = Array.from({ length: 7 }, (_, i) => addDays(o.start, i))
   const me = o.targets[0]
 
   /** Best fit for a meal: close to its share of calories, enough protein for a main meal, not used this week, fresh. */
   function pick(meal: Meal, share: number, people: Macros[] = [me]): Cand | null {
     const pool = all.filter((c) => c.category === meal)
-    const moody = pool.filter((c) => moodOk(c, o.mood))
-    const list = weekShuffle(moody.length >= 2 ? moody : pool, (c) => c.key, o.start + meal)
+    const busy = o.mood === 'busy'
+    // Busy babe lunches and dinners work for either, so a no-cook week doesn't repeat itself.
+    const moody = busy && meal !== 'breakfast' && meal !== 'snack'
+      ? all.filter((c) => (c.category === 'lunch' || c.category === 'dinner') && moodOk(c, 'busy'))
+      : pool.filter((c) => moodOk(c, o.mood))
+    // Busy babe has only one breakfast and one snack, so those also take other 5-minute, no-cooking ones.
+    const base = moody.length >= 2 ? moody : busy ? [...moody, ...pool.filter((c) => !moody.includes(c) && (c.lib?.handsOn ?? c.recipe?.handsOn ?? c.recipe?.minutes ?? 99) <= 5)] : pool
+    const list = weekShuffle(base.length >= 2 ? base : pool, (c) => c.key, o.start + meal)
     let best: Cand | null = null, bestScore = Infinity
     list.forEach((c, i) => {
       let s = i * 0.02 // the weekly shuffle breaks ties
@@ -98,11 +105,11 @@ export function buildWeek(o: PlanInput): Draft[] {
         if (c.n.kcal > budget * 1.25) s += 3
         if (meal !== 'snack' && c.n.protein < proteinShare(t) * 0.7) s += 1.5
       }
-      if (used.has(c.key)) s += 4
+      s += 4 * (used.get(c.key) ?? 0)
       if (recent.has(c.key)) s += 1
       if (s < bestScore) { best = c; bestScore = s }
     })
-    if (best) used.add((best as Cand).key)
+    if (best) used.set((best as Cand).key, (used.get((best as Cand).key) ?? 0) + 1)
     return best
   }
 
