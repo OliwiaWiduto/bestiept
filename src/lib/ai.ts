@@ -6,6 +6,8 @@ import type { Macros, RecipeText } from '../types'
 export type RecipeDraft = {
   title: string; category: 'breakfast' | 'lunch' | 'dinner' | 'snack'; servings: number; minutes?: number
   ingredients: string[]; equipment: string[]; steps: string[]; nutrition: Macros; photo?: string; source?: string
+  /** Per step, the positions of the ingredients it uses (older versions of the import don't send it) */
+  stepIngredients?: number[][]
 }
 export type ScannedItem = { name: string; grams: number; per100: Macros; search?: string }
 export type AiError = 'not_set_up' | 'daily_limit' | 'no_recipe' | 'no_food' | 'page_unreachable' | 'offline' | 'failed' | 'signed_out'

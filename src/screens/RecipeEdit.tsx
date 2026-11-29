@@ -38,6 +38,7 @@ export default function RecipeEdit() {
   const [photo, setPhoto] = useState(existing?.photo)
   const [ings, setIngs] = useState<Ingredient[]>(existing?.ingredients ?? [])
   const [steps, setSteps] = useState<string[]>(existing?.steps ?? [])
+  const [stepIngs, setStepIngs] = useState<Record<string, string[]> | undefined>(existing?.stepIngs)
   const [equip, setEquip] = useState<string[]>(existing?.equipment ?? [])
   const [nutrition, setNutrition] = useState<Macros>(existing?.nutrition ?? { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, sugar: 0 })
   const [ingText, setIngText] = useState('')
@@ -66,6 +67,8 @@ export default function RecipeEdit() {
     const imported = r.ingredients.map(parseIngredient)
     basis.current = ingKey(imported)
     setIngs(imported); setSteps(r.steps); setEquip(r.equipment)
+    const names = imported.map((i) => i.name.trim())
+    setStepIngs(r.stepIngredients ? Object.fromEntries(r.steps.map((s, n) => [s.trim(), (r.stepIngredients![n] ?? []).map((x) => names[x]).filter(Boolean)])) : undefined)
     setNutrition({ kcal: Math.round(r.nutrition.kcal), protein: Math.round(r.nutrition.protein), carbs: Math.round(r.nutrition.carbs), fat: Math.round(r.nutrition.fat), fibre: Math.round(r.nutrition.fibre), sugar: Math.round(r.nutrition.sugar) })
     setLink(''); setShots([]); setTyped(false)
     setStage('review')
@@ -121,6 +124,8 @@ export default function RecipeEdit() {
       favourite: existing?.favourite ?? false, createdAt: existing?.createdAt ?? Date.now(),
       ingredients: cleanIngs,
       steps: cleanSteps,
+      // Only for steps and ingredients that are still there
+      stepIngs: keepStepIngs(stepIngs, cleanSteps, cleanIngs),
       equipment: equip,
       nutrition,
       lang: existing ? recipeLang(existing) : t.lang,
@@ -356,4 +361,12 @@ function StepForm({ text, onSave, onDelete, onCancel }: { text: string; onSave: 
       </div>
     </div>
   )
+}
+
+/** The step → ingredients link, for the steps and ingredients the recipe still has. */
+function keepStepIngs(map: Record<string, string[]> | undefined, steps: string[], ings: Ingredient[]): Record<string, string[]> | undefined {
+  if (!map) return undefined
+  const names = new Set(ings.map((i) => i.name.trim()))
+  const out = Object.fromEntries(steps.flatMap((s) => (map[s] ? [[s, map[s].filter((n) => names.has(n))]] : [])))
+  return Object.keys(out).length ? out : undefined
 }

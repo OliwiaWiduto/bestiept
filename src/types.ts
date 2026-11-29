@@ -63,6 +63,9 @@ export type Recipe = {
   libId?: string
   /** Minutes she's actually busy (Bestie picks), when the total includes oven or fridge time */
   handsOn?: number
+  /** Which ingredients each step uses, worked out when the recipe was imported (step text → ingredient names, in the
+   * recipe's own language), so cooking mode can show "the dry ingredients" too. Steps edited since fall back to matching words. */
+  stepIngs?: Record<string, string[]>
   /** Translations, line for line with the original. Dropped whenever the recipe is edited. */
   tr?: Partial<Record<Lang, RecipeText>>
 }

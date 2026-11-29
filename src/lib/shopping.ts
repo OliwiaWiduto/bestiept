@@ -151,18 +151,55 @@ export function buildList(plan: PlanItem[], recipes: Recipe[], shop: ShoppingSta
     }
   }
   const need: ShoppingLine[] = []
-  const probably: ShoppingLine[] = []
+  // "We think you've already got these": one line per thing, however many recipes or wordings use it
+  // ("salt and pepper" is salt and pepper; olive oil in tbsp, ml and "a drizzle" is one olive oil).
+  const probably = new Map<string, ShoppingLine>()
   for (const line of map.values()) {
-    const out = shop.out.includes(line.key)
-    const isStaple = shop.staples.flatMap((s) => [...forms(s), ...forms(swapStaple(s) ?? '')]).some((s) => s && line.name.includes(s))
+    const base = line.key.split('|')[0]
+    const staples = staplesIn_(shop.staples, line.name)
+    const keys = staples.length ? staples.map(ingredientKey) : [base]
+    const out = shop.out.includes(line.key) || keys.some((k) => shop.out.includes(k))
     const small = ['tsp', 'tbsp', 'pinch', 'łyżeczka', 'łyżeczki', 'łyżka', 'łyżki', 'szczypta'].includes(line.unit) && !PERISHABLE.includes(line.category)
-    const last = shop.lastBought[line.key]
+    const last = shop.lastBought[line.key] ?? shop.lastBought[base]
     const recent = !!last && !PERISHABLE.includes(line.category) && daysBetween(last, todayKey) <= 28
-    if (!out && (isStaple || small || recent)) probably.push({ ...line, reason: isStaple ? 'staple' : small ? 'small' : 'recent' })
-    else need.push(line)
+    if (out || !(staples.length || small || recent)) { need.push(line); continue }
+    const reason = staples.length ? 'staple' : small ? 'small' : 'recent'
+    const parts = staples.length ? staples.map((name) => ({ key: ingredientKey(name), name, amount: null, unit: '' })) : [{ key: base, name: line.name, amount: line.amount, unit: line.unit }]
+    for (const p of parts) {
+      const cur = probably.get(p.key)
+      if (!cur) { probably.set(p.key, { ...line, ...p, reason, recipes: [...line.recipes], alts: [...(line.alts ?? [])] }); continue }
+      if (cur.amount !== null && p.amount !== null && cur.unit === p.unit) cur.amount += p.amount
+      else { cur.amount = null; cur.unit = '' } // different units: no amount, it's in the cupboard anyway
+      for (const r of line.recipes) if (!cur.recipes.includes(r)) cur.recipes.push(r)
+      for (const x of line.alts ?? []) if (!cur.alts!.includes(x)) cur.alts!.push(x)
+      if (p.name.length < cur.name.length) cur.name = p.name
+    }
   }
-  if (map.size === 0) return { need, probably }
-  return { need, probably }
+  return { need, probably: [...probably.values()] }
+}
+
+// A whole word, so "pepper" isn't "peppers" and "salt" isn't "salted".
+const LETTERS = 'a-ząęółśżźćń'
+const hasWord = (text: string, w: string) => new RegExp(`(^|[^${LETTERS}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^${LETTERS}])`).test(text)
+// Things that contain a staple's name but aren't it.
+const NOT_STAPLE: [RegExp, RegExp][] = [
+  [/^pepper$/, /(red|green|yellow|orange|bell|sweet|romano|padron|chill?i|jalape\S*|piquillo|roasted)\s+pepper/],
+  [/^sugar$/, /sugar snap|icing sugar|brown sugar/],
+  [/^stock$/, /stock pot/],
+]
+/** The staples a recipe line is (or contains: "salt and pepper" → salt, pepper), named the way the line names them. */
+export function staplesIn_(staples: string[], lineName: string): string[] {
+  const name = lineName.toLowerCase()
+  const found: string[] = []
+  for (const s of staples) {
+    for (const c of [s.trim().toLowerCase(), swapStaple(s.trim().toLowerCase()) ?? '']) {
+      if (!c || !forms(c).some((f) => hasWord(name, f))) continue
+      if (NOT_STAPLE.some(([st, not]) => st.test(c) && not.test(name))) continue
+      if (!found.includes(c)) found.push(c)
+      break
+    }
+  }
+  return found
 }
 
 export function displayAmount(l: { amount: number | null; unit: string }, lang: 'en' | 'pl' = 'en'): string {

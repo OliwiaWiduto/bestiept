@@ -39,9 +39,14 @@ const TOOL = {
       ingredients: { type: 'array', items: { type: 'string' }, description: 'one per line, metric where possible, e.g. "200g orzo", "2 garlic cloves, crushed"' },
       equipment: { type: 'array', items: { type: 'string' } },
       steps: { type: 'array', items: { type: 'string' }, description: 'short, clear steps a person can follow on their phone while cooking' },
+      step_ingredients: {
+        type: 'array',
+        items: { type: 'array', items: { type: 'integer' } },
+        description: 'one list per step, same order as steps: the 0-based positions (in your ingredients list) of every ingredient that step uses, even when the step doesn\'t name it ("mix the dry ingredients", "add the sauce", "pour in the rest", "toss everything together"). Leave a list empty when a step uses no ingredients (e.g. "preheat the oven").',
+      },
       nutrition: { ...MACROS_SCHEMA, description: 'per serving; use the source figures if given, otherwise your best estimate' },
     },
-    required: ['found', 'title', 'category', 'servings', 'ingredients', 'steps', 'equipment', 'nutrition'],
+    required: ['found', 'title', 'category', 'servings', 'ingredients', 'steps', 'step_ingredients', 'equipment', 'nutrition'],
   },
 }
 
@@ -49,7 +54,8 @@ const system = (lang: string) => `You turn recipes into clean, structured data f
 Keep the original recipe; don't invent ingredients or steps. Fix obvious OCR mistakes in photos.
 Write ingredients and steps in ${lang === 'pl' ? 'Polish' : 'British English'} (translate if needed). Use metric units.
 Split long method paragraphs into separate short steps. List equipment that's needed (pans, trays, blender...).
-If nutrition isn't given, estimate it per serving from the ingredients.`
+If nutrition isn't given, estimate it per serving from the ingredients.
+For each step, work out which ingredients it uses, including ones it only implies: "the dry ingredients" means the flour, sugar, baking powder and so on; "the marinade" means what went into the marinade; "season" means salt and pepper. Each ingredient is usually used in at least one step.`
 
 const TRANSLATE_TOOL = {
   name: 'save_translation',
@@ -119,7 +125,13 @@ Deno.serve(async (req) => {
 
     const r = await askClaude<Record<string, unknown> & { found: boolean }>({ system: system(lang), content, tool: TOOL })
     if (!r.found) return json({ error: 'no_recipe' }, 422)
-    return json({ recipe: { ...r, photo, source } })
+    // Which ingredients each step uses, by name (positions are checked, anything out of range is dropped)
+    const ings = Array.isArray(r.ingredients) ? (r.ingredients as string[]) : []
+    const steps = Array.isArray(r.steps) ? (r.steps as string[]) : []
+    const map = Array.isArray(r.step_ingredients) ? (r.step_ingredients as unknown[]) : []
+    const stepIngredients = steps.map((_, i) => (Array.isArray(map[i]) ? (map[i] as unknown[]) : []).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < ings.length))
+    delete r.step_ingredients
+    return json({ recipe: { ...r, stepIngredients, photo, source } })
   } catch (e) {
     const msg = String((e as Error).message ?? e)
     console.error(msg)

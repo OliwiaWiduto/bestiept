@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
+import type { Ingredient, Recipe } from '../types'
 import { useRecipes } from '../lib/recipeLang'
 import { useT } from '../i18n'
 import { stepIngredients } from '../lib/stepIngredients'
@@ -154,7 +155,7 @@ export default function Cooking() {
   if (!r) return <main className="cooking"><button className="icon-btn" onClick={() => nav('/recipes')}><Icon name="close" /></button><p style={{ marginTop: 24 }}>{t('notHere')}</p></main>
 
   const current = r.steps[step] ?? ''
-  const needs = stepIngredients(current, allIngs, r.steps.slice(0, step))
+  const needs = withLinked(r, step, stepIngredients(current, allIngs, r.steps.slice(0, step)))
   const mins = stepMinutes(current)
   const title = <span className="grow cook-title">{r.title}</span>
   const closeBtn = <button className="icon-btn" aria-label={t('leave')} onClick={() => nav(-1)}><Icon name="close" size={20} /></button>
@@ -291,4 +292,14 @@ export default function Cooking() {
       </div>
     </main>
   )
+}
+
+/** Ingredients the import linked to this step ("mix the dry ingredients"), then any the step names itself.
+ * The link is kept by the original step's text and ingredient names, so it works in the other language too (same order). */
+function withLinked(r: Recipe, step: number, named: Ingredient[]): Ingredient[] {
+  const orig = useStore.getState().recipes.find((x) => x.id === r.id) ?? r
+  const names = orig.stepIngs?.[orig.steps[step]?.trim() ?? '']
+  if (!names?.length) return named
+  const linked = r.ingredients.filter((_, n) => names.includes(orig.ingredients[n]?.name.trim() ?? ''))
+  return [...linked, ...named.filter((i) => !linked.includes(i))].sort((a, b) => r.ingredients.indexOf(a) - r.ingredients.indexOf(b))
 }

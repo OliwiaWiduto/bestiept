@@ -120,3 +120,14 @@ import { buildWeek } from '../src/lib/planner'
   const ranOut = buildWeek({ ...o, shop: { ...shop, out: ['black bean'] } })
   if (uses(after, 'black bean') <= uses(before, 'black bean') || uses(ranOut, 'black bean') > uses(before, 'black bean')) { console.log('FAILED using up what she has', uses(before, 'black bean'), uses(after, 'black bean'), uses(ranOut, 'black bean')); process.exit(1) } else console.log('ok using up what she has')
 }
+// "We think you've already got these": one line per staple, however it's written. "Salt and pepper" is two things,
+// olive oil in tbsp, ml and "for frying" is one, and red peppers aren't the pepper staple.
+import { buildList, DEFAULT_STAPLES } from '../src/lib/shopping'
+{
+  const R = (id: string, ings: string[]) => ({ id, title: id, category: 'dinner', servings: 2, favourite: false, ingredients: ings.map(parseIngredient), equipment: [], steps: [], nutrition: { kcal: 1, protein: 0, carbs: 0, fat: 0, fibre: 0, sugar: 0 }, createdAt: 1 } as any)
+  const rs = [R('a', ['salt and pepper', '1 tbsp olive oil', '2 red peppers']), R('b', ['1 tsp salt', 'black pepper', '50ml olive oil']), R('c', ['olive oil, for frying', '1 pinch sea salt', 'salt & freshly ground black pepper'])]
+  const plan = rs.map((r, i) => ({ id: 'p' + i, date: '2026-11-30', meal: 'dinner', recipeId: r.id, servings: 2 } as any))
+  const { need, probably } = buildList(plan, rs, { ticked: {}, extras: [], staples: DEFAULT_STAPLES, staplesAsked: true, out: [], lastBought: {} }, '2026-11-29')
+  const got = probably.map((l) => l.name).sort().join(', ')
+  if (got !== 'olive oil, pepper, salt' || !need.some((l) => /red pepper/.test(l.name))) { console.log('FAILED staples on the list:', got, '| need:', need.map((l) => l.name).join(', ')); process.exit(1) } else console.log('ok staples on the list')
+}
