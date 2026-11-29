@@ -267,9 +267,10 @@ export default function RecipeEdit() {
         </div>
         <textarea className="input" rows={3} style={{ height: 'auto', minHeight: 96, padding: 14, resize: 'none' }} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           aria-label={t('importLinkPh')} placeholder={t('importLinkPh')} value={link} onChange={(e) => setLink(e.target.value)} disabled={importing} />
-        <button className="btn green block" disabled={!link.trim() || importing} onClick={() => runImport({ url: link.trim() })}>{t('import')}</button>
+        {link.trim() !== '' && <button className="btn green block" disabled={importing} onClick={() => runImport({ url: link.trim() })}>{t('import')}</button>}
+        <div className="row" style={{ gap: 12 }}><hr style={{ flex: 1, border: 'none', borderTop: '1px solid var(--line)' }} /><span className="caption">{t('orWord')}</span><hr style={{ flex: 1, border: 'none', borderTop: '1px solid var(--line)' }} /></div>
         {shots.length === 0 ? (
-          <PhotoButton multiple max={1600} disabled={importing} onPhoto={addShot} label={t('importPhoto')} className="btn secondary block">
+          <PhotoButton multiple max={1600} disabled={importing} onPhoto={addShot} label={t('importPhoto')} className="btn ghost block">
             <Icon name="camera" size={18} />{t('importPhoto')}
           </PhotoButton>
         ) : (
@@ -289,7 +290,6 @@ export default function RecipeEdit() {
             <button className="btn green block" disabled={importing} onClick={() => runImport({ images: shots })}>{t('importRead')}</button>
           </section>
         )}
-        <div className="row" style={{ gap: 12 }}><hr style={{ flex: 1, border: 'none', borderTop: '1px solid var(--line)' }} /><span className="caption">{t('orWord')}</span><hr style={{ flex: 1, border: 'none', borderTop: '1px solid var(--line)' }} /></div>
         <button className="btn ghost block" disabled={importing} onClick={() => setVoice(true)}><Icon name="mic" size={18} />{t('sayItOut')}</button>
         <button className="btn ghost block" disabled={importing} onClick={toForm}><Icon name="edit" size={18} />{t('typeItIn')}</button>
         {voice && <VoiceRecipe onClose={() => setVoice(false)} onDone={async (a) => { const ok = await runImport({ text: spokenRecipeText(a, t.lang) }, a.serves); if (ok) setVoice(false); return ok }} />}
