@@ -23,6 +23,7 @@ import Plan from './screens/Plan'
 import Shopping from './screens/Shopping'
 import MealEdit from './screens/MealEdit'
 import Trends from './screens/Trends'
+import WeekRecap from './screens/WeekRecap'
 import Settings from './screens/Settings'
 import Family from './screens/Family'
 import FamilyPerson from './screens/FamilyPerson'
@@ -92,6 +93,7 @@ export default function App() {
         <Route path="/shopping" element={<Shopping />} />
         <Route path="/meal/:id" element={<MealEdit />} />
         <Route path="/trends" element={<Trends />} />
+        <Route path="/week" element={<WeekRecap />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/settings/goals" element={<Settings />} />
         <Route path="/family" element={<Family />} />

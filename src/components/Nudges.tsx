@@ -29,11 +29,11 @@ export function WeekBar() {
   const r = weekRecap(logs, today(), targets, profile.goal, profile.pace, nudgesOf(profile))
   if (!r) return null
   return (
-    <button className="card" onClick={() => { setNudges({ weekSeen: r.start }); nav('/trends') }}
+    <button className="card" onClick={() => { setNudges({ weekSeen: r.start }); nav('/week') }}
       style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', borderRadius: 999, border: '1px solid var(--line)', textAlign: 'left', width: '100%' }}>
       {sparkle('var(--peach-soft)', 'var(--green)')}
       <span className="grow stack" style={{ gap: 0, minWidth: 0 }}>
-        <span style={{ fontSize: 14, fontWeight: 700 }}>{t('yourWeek')}</span>
+        <span style={{ fontSize: 14, fontWeight: 700 }}>{t('wkBar')}</span>
         <span className="caption">{t('hcWeekZone', { n: r.inZone, t: r.logged })} · {r.habits === 0 ? t('hcWeekSee') : r.habits === 1 ? t('hcWeekHabits1') : t('hcWeekHabitsN', { n: r.habits })}</span>
       </span>
       <Icon name="forward" size={18} />
