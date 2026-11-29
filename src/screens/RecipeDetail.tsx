@@ -6,12 +6,12 @@ import { useRecipes } from '../lib/recipeLang'
 import { useT } from '../i18n'
 import { ingredientText, siteName } from '../lib/util'
 import { usePhoto } from '../lib/sync'
-import { Icon, MacroGrid, PhotoButton, Stepper, toast } from '../components/ui'
+import { Icon, MacroGrid, PhotoButton, Sheet, Stepper, toast } from '../components/ui'
 import { foodArt } from '../lib/art'
 import { equipmentIcon } from '../lib/equipment'
 import AddToPlanSheet from '../components/AddToPlanSheet'
 import MoveSheet from '../components/MoveSheet'
-import { fmt } from '../lib/dates'
+import { fmt, today } from '../lib/dates'
 import { libById, libRecipe, ownCopy } from '../lib/library'
 import { localise } from '../lib/recipeLang'
 
@@ -36,9 +36,28 @@ export default function RecipeDetail() {
   const [moving, setMoving] = useState(false)
   const [planRecipe, setPlanRecipe] = useState<Recipe | null>(null)
   const photo = usePhoto(r?.photo)
+  // Edit and delete live behind the cog (a step away, so they're not tapped by accident).
+  const [menu, setMenu] = useState<null | 'menu' | 'delete'>(null)
   if (mine) return <Navigate to={`/recipes/${mine.id}?${params.toString()}`} replace />
   if (!r) return <main className="screen"><p className="muted">{t('notHere')}</p><button className="btn secondary" onClick={() => nav('/recipes')}>{t('back')}</button></main>
   const factor = servings / (r.servings || 1)
+  const removeFromPlan = () => {
+    if (!planned) return
+    const gone = plan.filter((p) => p.id === planned.id || p.leftoverOf === planned.id)
+    removePlan(planned.id)
+    setMenu(null)
+    nav(-1)
+    toast(t('removedFromPlan'), { label: t('undo'), run: () => useStore.setState((st) => ({ plan: [...st.plan, ...gone] })) })
+  }
+  const inPlan = original ? plan.filter((p) => p.recipeId === original.id && p.date >= today()).length : 0
+  const deleteIt = () => {
+    if (!original) return
+    const was = useStore.getState().plan.filter((p) => p.recipeId === original.id)
+    deleteRecipe(original.id)
+    setMenu(null)
+    nav('/recipes')
+    toast(t('recipeDeleted'), { label: t('undo'), run: () => { saveRecipe(original); useStore.setState((st) => ({ plan: [...st.plan, ...was] })) } })
+  }
   const isPick = !!lib || !!r.libId
   // Opened from a swap tip: what she ate vs this recipe.
   const swapP = params.get('swapP') !== null ? Number(params.get('swapP')) : null
@@ -48,7 +67,8 @@ export default function RecipeDetail() {
       <div className="hero-photo" role="img" aria-label={r.title} style={{ backgroundImage: photo ? `url(${photo})` : undefined }}>
         {!photo && <img src={foodArt(r.title, r.category)} alt="" style={{ width: 170, height: 170 }} />}
         <button className="icon-btn" style={{ left: 24 }} aria-label={t('back')} onClick={() => nav(-1)}><Icon name="back" /></button>
-        <button className="icon-btn" style={{ right: 24, color: 'var(--cherry)' }} aria-pressed={r.favourite} aria-label={r.favourite ? t('unfavourite') : t('favourite')} onClick={() => { if (lib) { const c = copy(); if (c) { toggleFavourite(c.id); toast(t('savedCopy')) } } else toggleFavourite(r.id) }}>
+        {!lib && <button className="icon-btn" style={{ right: 24 }} aria-label={t('recipeOptions')} onClick={() => setMenu('menu')}><Icon name="settings" /></button>}
+        <button className="icon-btn" style={{ right: lib ? 24 : 80, color: 'var(--cherry)' }} aria-pressed={r.favourite} aria-label={r.favourite ? t('unfavourite') : t('favourite')} onClick={() => { if (lib) { const c = copy(); if (c) { toggleFavourite(c.id); toast(t('savedCopy')) } } else toggleFavourite(r.id) }}>
           <Icon name="heart" fill={r.favourite} />
         </button>
         {!lib && <PhotoButton onPhoto={(photo) => original && saveRecipe({ ...original, photo })} label={r.photo ? t('changePhoto') : t('addPhoto')} className="btn secondary small"
@@ -77,13 +97,8 @@ export default function RecipeDetail() {
               <span style={{ fontWeight: 600 }}>{t('plannedFor', { when: `${fmt(planned.date, t.lang, { weekday: 'long', day: 'numeric' })}, ${t(planned.meal).toLowerCase()}` })}</span>
             </div>
             <div className="row" style={{ gap: 8 }}>
-              <button className="btn secondary small" onClick={() => setMoving(true)}>{t('reschedule')}</button>
-              <button className="btn ghost small" style={{ border: 'none', color: 'var(--cherry)' }} onClick={() => {
-                const gone = plan.filter((p) => p.id === planned.id || p.leftoverOf === planned.id)
-                removePlan(planned.id)
-                nav(-1)
-                toast(t('removedFromPlan'), { label: t('undo'), run: () => useStore.setState((st) => ({ plan: [...st.plan, ...gone] })) })
-              }}>{t('removeFromPlan')}</button>
+              <button className="btn secondary small grow" onClick={() => setMoving(true)}><Icon name="calendar" size={16} />{t('reschedule')}</button>
+              <button className="btn secondary small grow" onClick={removeFromPlan}><Icon name="close" size={16} />{t('removeFromPlan')}</button>
             </div>
           </div>
         )}
@@ -140,23 +155,42 @@ export default function RecipeDetail() {
         ))}
       </div>
 
-      {!lib && <div className="row" style={{ justifyContent: 'center', gap: 8 }}>
-        <button className="btn ghost small" onClick={() => nav(`/recipes/${r.id}/edit`)}><Icon name="edit" size={16} />{t('editRecipe')}</button>
-        <button className="btn ghost small" style={{ color: 'var(--cherry)' }} onClick={() => {
-          if (!original || !confirm(t('confirmDeleteRecipe'))) return
-          const planned = useStore.getState().plan.filter((p) => p.recipeId === original.id)
-          deleteRecipe(original.id)
-          nav('/recipes')
-          toast(t('recipeDeleted'), { label: t('undo'), run: () => { saveRecipe(original); useStore.setState((st) => ({ plan: [...st.plan, ...planned] })) } })
-        }}>
-          <Icon name="trash" size={16} />{t('deleteRecipe')}
-        </button>
-      </div>}
 
       <div className="bottom-bar">
-        <button className="btn secondary" style={{ flex: 1 }} onClick={() => { if (lib) setPlanRecipe(copy()); setPlanOpen(true) }}>{t('addToPlan')}</button>
+        {/* Opened from the plan: it's already there, so just cooking */}
+        {!planned && <button className="btn secondary" style={{ flex: 1 }} onClick={() => { if (lib) setPlanRecipe(copy()); setPlanOpen(true) }}>{t('addToPlan')}</button>}
         <button className="btn primary" style={{ flex: 1.4 }} disabled={r.steps.length === 0} onClick={() => nav(`/cook/${lib ? copy()?.id ?? r.id : r.id}?s=${servings}`)}>{t('startCooking')}</button>
       </div>
+      <Sheet open={menu === 'menu'} onClose={() => setMenu(null)} title={r.title}>
+        <div className="card" style={{ padding: '4px 16px' }}>
+          <button className="list-row" style={{ width: '100%', background: 'none', border: 'none', gap: 12, padding: '14px 0', font: 'inherit', color: 'inherit', textAlign: 'left' }} onClick={() => { setMenu(null); nav(`/recipes/${r.id}/edit`) }}>
+            <Icon name="edit" size={20} /><span className="grow" style={{ fontWeight: 600 }}>{t('editRecipe')}</span><Icon name="forward" size={18} />
+          </button>
+          {planned && (
+            <button className="list-row" style={{ width: '100%', background: 'none', border: 'none', gap: 12, padding: '14px 0', font: 'inherit', color: 'inherit', textAlign: 'left' }} onClick={removeFromPlan}>
+              <Icon name="calendar" size={20} /><span className="grow" style={{ fontWeight: 600 }}>{t('removeFromPlan')}</span>
+            </button>
+          )}
+          <button className="list-row" style={{ width: '100%', background: 'none', border: 'none', borderBottom: 'none', gap: 12, padding: '14px 0', font: 'inherit', color: 'var(--cherry)', textAlign: 'left' }} onClick={() => setMenu('delete')}>
+            <Icon name="trash" size={20} /><span className="grow" style={{ fontWeight: 600 }}>{t('deleteRecipe')}</span>
+          </button>
+        </div>
+      </Sheet>
+      <Sheet open={menu === 'delete'} onClose={() => setMenu(null)} title={t('delTitle')}>
+        <p style={{ margin: 0 }}>{t('delBody', { name: r.title })}</p>
+        {inPlan > 0 && <p className="small" style={{ margin: 0, color: 'var(--cherry)', fontWeight: 600 }}>{t(inPlan === 1 ? 'delInPlan1' : 'delInPlanN', { n: inPlan })}</p>}
+        {planned ? (
+          <>
+            <button className="btn primary block" onClick={removeFromPlan}>{t('delJustPlan')}</button>
+            <button className="btn ghost block" style={{ color: 'var(--cherry)' }} onClick={deleteIt}>{t('delAnyway')}</button>
+          </>
+        ) : (
+          <>
+            <button className="btn primary block" onClick={deleteIt}>{t('delAnyway')}</button>
+            <button className="btn ghost block" onClick={() => setMenu(null)}>{t('delKeep')}</button>
+          </>
+        )}
+      </Sheet>
       <MoveSheet item={moving ? planned ?? null : null} onClose={() => setMoving(false)} onMove={(date, meal) => { if (planned) updatePlan(planned.id, { date, meal }); setMoving(false); toast(t('movedTo', { day: fmt(date, t.lang, { weekday: 'long' }) })) }} />
       <AddToPlanSheet recipe={planRecipe ?? r} open={planOpen} onClose={() => setPlanOpen(false)} onAdded={(d) => nav(`/plan?day=${d}`)} />
     </main>

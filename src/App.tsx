@@ -66,6 +66,8 @@ export default function App() {
   // Fibre target moved from 25g to the NHS's 30g (29 Nov 2026): bump anyone still on the old default.
   const oldFibre = useStore((s) => s.targets?.fibre === 25)
   useEffect(() => { const t = useStore.getState().targets; if (oldFibre && t) useStore.getState().setTargets({ ...t, fibre: 30 }) }, [oldFibre])
+  // Every page opens at the top, going back too (the browser would otherwise put her back where she'd scrolled to).
+  useEffect(() => { if ('scrollRestoration' in history) history.scrollRestoration = 'manual' }, [])
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); if (data.session) refreshReminders(useStore.getState().lang) })

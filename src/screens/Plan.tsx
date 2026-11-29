@@ -56,6 +56,7 @@ export default function Plan() {
   const thisWeek = weekStart(today())
   const days = weekDays(planWeek)
   const inWeek = plan.filter((p) => days.includes(p.date))
+  let tipPlaced = false
   const range = `${fmt(days[0], t.lang, { day: 'numeric' })} – ${fmt(days[6], t.lang, { day: 'numeric', month: 'long' })}`
   // Week check (Healthy choices): main meals still to come this week, by protein per serving.
   const ahead = inWeek.filter((p) => p.date >= today() && MAIN.includes(p.meal) && !p.leftoverOf)
@@ -201,7 +202,6 @@ export default function Plan() {
           <span style={{ color: lowMeal ? 'var(--cherry)' : 'var(--olive)', flex: 'none' }}><Icon name="sparkle" size={18} /></span><span>{weekCheck}</span>
         </div>
       )}
-      <CoachTip id="planDrag" when={inWeek.length > 0} place="below" align="start">{t('planDragTip')}</CoachTip>
       {drag && draggingRecipe && (
         <div className="meal-row plan-ghost" aria-hidden="true" style={{ position: 'fixed', left: drag.x - drag.ox, top: drag.y - drag.oy, width: drag.w, zIndex: 80, pointerEvents: 'none', transformOrigin: `${drag.ox}px ${drag.oy}px`, ...(drag.overBin ? { transform: 'scale(.45) rotate(-6deg)', opacity: 0.75 } : {}), transition: 'transform 150ms ease, opacity 150ms ease' }}>
           <Thumb photo={draggingRecipe.photo} cat={draggingRecipe.category} name={draggingRecipe.title} />
@@ -234,7 +234,9 @@ export default function Plan() {
                 const r = recipes.find((x) => x.id === p.recipeId)
                 if (!r) return null
                 return (
-                  <div key={p.id} className="meal-row plan-drag" style={drag?.id === p.id ? { opacity: 0.35 } : undefined} {...rowHandlers(p.id)}>
+                  <div key={p.id} className="meal-row plan-drag" style={{ position: 'relative', ...(drag?.id === p.id ? { opacity: 0.35 } : {}) }} {...rowHandlers(p.id)}>
+                    {/* The "press and hold" tip points at the first meal on the page */}
+                    {!tipPlaced && (tipPlaced = true) && <CoachTip id="planDrag" place="below" align="start">{t('planDragTip')}</CoachTip>}
                     <button onClick={() => { if (dragged.current) { dragged.current = false; return } nav(`/recipes/${r.id}?s=${p.leftoverOf ? r.servings : p.servings}&plan=${p.id}`) }} style={{ display: 'flex', gap: 12, alignItems: 'center', flex: 1, minWidth: 0, background: 'none', border: 'none', textAlign: 'left', padding: 0 }}>
                       <span style={{ position: 'relative', flex: 'none' }}>
                         <Thumb photo={r.photo} cat={r.category} name={r.title} />
