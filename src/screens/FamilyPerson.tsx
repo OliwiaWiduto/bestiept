@@ -43,7 +43,7 @@ export default function FamilyPerson() {
   const name = link.person.name
   const totals = (day?.logs ?? []).reduce((acc, l) => add(acc, sumItems(l.items)), { ...ZERO })
   const tg = day?.targets
-  const theyShare = [theirs.recipes && t('recipesWord'), theirs.plan && t('mealPlan'), theirs.list && t('shoppingList'), theirs.macros && t('macros')].filter(Boolean) as string[]
+  const theyShare = [theirs.recipes && t('recipesWord'), theirs.plan && t('mealPlan'), link.household && theirs.list && t('shoppingList'), theirs.macros && t('macros')].filter(Boolean) as string[]
   const togetherSwitch = async (v: boolean) => {
     if (!(await setHousehold(link.id, v))) { toast(t('planTogetherSetup')); return }
     const uid = useFamily.getState().uid
@@ -72,7 +72,6 @@ export default function FamilyPerson() {
         <h2 className="heading">{t('youShare', { name })}</h2>
         <Switch label={t('shareMyRecipes')} on={mine.recipes} onChange={(v) => sharing('recipes', v)} />
         {!link.household && <Switch label={t('shareMyPlan')} on={mine.plan} onChange={(v) => sharing('plan', v)} />}
-        {!link.household && <Switch label={t('shareMyList')} on={mine.list} onChange={(v) => sharing('list', v)} />}
         <Switch label={t('shareMyMacros')} on={mine.macros} onChange={(v) => sharing('macros', v)} />
         <span className="caption">{t('weightNeverShared')}</span>
       </section>

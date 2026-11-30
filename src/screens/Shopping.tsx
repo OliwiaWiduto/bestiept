@@ -11,7 +11,6 @@ import { buildList, categorise, CATEGORIES, CATEGORY_ICON, displayAmount, type S
 import { formatAmount, parseIngredient, uid } from '../lib/util'
 import { Icon, Sheet, Thumb, toast } from '../components/ui'
 import { LineEditor } from '../components/LineEditor'
-import { useFamilyLists } from '../lib/family'
 import { translateRecipe } from '../lib/ai'
 import { dictTranslate } from '../lib/groceryDict'
 import type { ShoppingExtra } from '../types'
@@ -72,9 +71,8 @@ export default function Shopping() {
   const missed = useMemo(() => plan.filter((p) => !p.leftoverOf && p.date < now && p.date >= addDays(now, -7) && !made.has(p.id)).sort((a, b) => a.date.localeCompare(b.date)), [plan, made, now]) // eslint-disable-line react-hooks/exhaustive-deps
   const alsoFor = STILL_TO_MAKE ? (shopping.alsoFor ?? []).filter((id) => missed.some((p) => p.id === id)) : []
   const weekPlan = useMemo(() => [...comingUp, ...missed.filter((p) => alsoFor.includes(p.id))], [comingUp, missed, alsoFor.join()]) // eslint-disable-line react-hooks/exhaustive-deps
-  const family = useFamilyLists(now, until)
-  const [skip, setSkip] = useState<Record<string, boolean>>({})
-  const allPlan = useMemo(() => [...weekPlan, ...family.flatMap((f) => (skip[f.person.id] ? [] : f.plan))], [weekPlan, family, skip])
+  // Only my own plan and my shared household's (already in my plan). Friends' meals never go on my list (Oliwia, 30 Nov).
+  const allPlan = weekPlan
   // Shopping for just a few of the week's meals?
   const cookable = allPlan.filter((p) => !p.leftoverOf && recipes.some((r) => r.id === p.recipeId)).sort((a, b) => a.date.localeCompare(b.date) || MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal))
   const chosen = (shopping.onlyFor ?? []).filter((id) => cookable.some((p) => p.id === id))
@@ -366,15 +364,6 @@ export default function Shopping() {
           {pickedIds.length ? t('showPicked') : t('allMeals')}
         </button>
       </Sheet>
-      {family.length > 0 && (
-        <div className="chips" role="group" aria-label={t('includeFamily')}>
-          {family.map((f) => (
-            <button key={f.person.id} className="chip" aria-pressed={!skip[f.person.id]} onClick={() => setSkip({ ...skip, [f.person.id]: !skip[f.person.id] })}>
-              {t('includeMeals', { name: f.person.name, n: f.plan.filter((p) => !p.leftoverOf).length })}
-            </button>
-          ))}
-        </div>
-      )}
 
       {!shoppingNow && (
         <section className="stack" style={{ gap: 8 }}>

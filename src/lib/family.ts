@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { supabase } from './supabase'
 import type { LogEntry, Macros, PlanItem } from '../types'
@@ -172,23 +171,6 @@ export async function fetchTheirPlan(owner: string, from: string, to: string): P
   return (data ?? []).map((x) => x.data as PlanItem)
 }
 
-/** Meal plans of people who share their shopping list with me, for the week starting `start`. */
-export function useFamilyLists(start: string, until?: string): { person: Person; plan: PlanItem[] }[] {
-  const links = useFamily((s) => s.links)
-  const theirs = useFamily((s) => s.theirs)
-  const [out, setOut] = useState<{ person: Person; plan: PlanItem[] }[]>([])
-  useEffect(() => {
-    // People I plan and shop with are already part of my own plan and list.
-    const people = links.filter((l) => l.status === 'accepted' && !l.household && shareOf(theirs, l.person.id).list).map((l) => l.person)
-    if (!people.length) { setOut([]); return }
-    let alive = true
-    const end = new Date(start + 'T12:00:00'); end.setDate(end.getDate() + 6)
-    const to = until ?? `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`
-    Promise.all(people.map(async (person) => ({ person, plan: await fetchTheirPlan(person.id, start, to) }))).then((r) => { if (alive) setOut(r) })
-    return () => { alive = false }
-  }, [links, theirs, start, until])
-  return out
-}
 
 /** Keep the picture my friends see in step with mine. Fails quietly until member-avatar.sql is run. */
 export async function syncAvatar(avatar: string | undefined) {
