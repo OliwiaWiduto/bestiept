@@ -141,3 +141,12 @@ import { madeMeals } from '../src/lib/made'
   const want = ['mon', 'thuL', 'wed'].join()
   if ([...made].sort().join() !== want) { console.log('FAILED made meals', [...made].sort().join(), 'want', want); process.exit(1) } else console.log('ok made meals')
 }
+// A recipe's language comes from its words: English typed with the app in Polish is still English (so it gets translated),
+// and none of our own recipes flip.
+import { guessLang } from '../src/lib/langGuess'
+import { libRecipe } from '../src/lib/library'
+{
+  const flips = LIBRARY.flatMap((l) => (['en', 'pl'] as const).filter((lang) => { const g = guessLang(libRecipe(l, lang)); return g?.sure && g.lang !== lang }).map((lang) => `${l.id}:${lang}`))
+  const collagen = guessLang({ title: 'Collagen meal', steps: ['Mix the collagen into the yogurt and top with berries.'], ingredients: ['collagen powder', 'Greek yogurt', 'berries'].map(parseIngredient) })
+  if (flips.length || collagen?.lang !== 'en') { console.log('FAILED recipe language', flips, collagen); process.exit(1) } else console.log('ok recipe language')
+}

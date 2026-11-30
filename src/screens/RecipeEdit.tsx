@@ -6,7 +6,7 @@ import { useT } from '../i18n'
 import { MEALS, type Ingredient, type Macros, type Meal } from '../types'
 import { formatAmount, ingredientText, parseIngredient, splitName, uid } from '../lib/util'
 import { equipmentIcon } from '../lib/equipment'
-import { recipeLang } from '../lib/recipeLang'
+import { guessLang, recipeLang } from '../lib/recipeLang'
 import { recipeNutrition } from '../lib/matchFood'
 import { usePhoto } from '../lib/sync'
 import { importRecipe } from '../lib/ai'
@@ -130,7 +130,8 @@ export default function RecipeEdit() {
       stepIngs: keepStepIngs(stepIngs, cleanSteps, cleanIngs),
       equipment: equip,
       nutrition,
-      lang: existing ? recipeLang(existing) : t.lang,
+      // The language it's written in, from its words (she might type English with the app in Polish), else the app's.
+      lang: guessLang({ title, steps: cleanSteps, ingredients: cleanIngs })?.lang ?? (existing ? recipeLang(existing) : t.lang),
     })
     toast(t('saved'))
     nav(`/recipes/${rid}`, { replace: true })

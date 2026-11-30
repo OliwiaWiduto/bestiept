@@ -3,15 +3,16 @@ import { useStore } from '../store'
 import type { Lang, Recipe, RecipeText } from '../types'
 import { isSampleTitle, sampleText } from './samples'
 import { translateRecipe } from './ai'
+import { guessLang } from './langGuess'
+export { guessLang }
 
-const PL_HINT = /[ąćęłńóśźż]|\b(i|w|na|do|z|oraz|minut|łyżk|szklank|dodaj|wymieszaj|pokrój|gotuj)\b/i
 
-/** The language a recipe is written in: stored, or guessed from its text. */
+/** The language a recipe is written in: stored (unless its words clearly say otherwise, e.g. an English recipe typed
+ * while the app was in Polish), or guessed from its text. */
 export function recipeLang(r: Recipe): Lang {
-  if (r.lang) return r.lang
-  const sample = [r.title, ...r.steps.slice(0, 3), ...r.ingredients.slice(0, 5).map((i) => i.name)].join(' ')
-  const hits = (sample.match(new RegExp(PL_HINT.source, 'gi')) ?? []).length
-  return hits >= 3 ? 'pl' : 'en'
+  const g = guessLang(r)
+  if (r.lang) return g?.sure && g.lang !== r.lang ? g.lang : r.lang
+  return g?.lang ?? 'en'
 }
 
 const TO_PL: Record<string, string> = { tsp: 'łyżecz.', tbsp: 'łyż.', cup: 'szkl.', cups: 'szkl.', tin: 'pusz.', tins: 'pusz.', can: 'pusz.', cans: 'pusz.', clove: 'ząb.', cloves: 'ząb.', pinch: 'szczypta', handful: 'garść' }
@@ -69,13 +70,14 @@ export function useRecipeTranslator() {
   const lang = useStore((s) => s.lang)
   useEffect(() => {
     if (running) return
-    const todo = recipes.filter((r) => recipeLang(r) !== lang && !textFor(r, lang) && !tried.has(`${r.id}:${lang}`))
+    const key = (r: Recipe) => `${r.id}:${lang}:${r.title}:${r.steps.length}:${r.ingredients.length}` // an edited recipe gets another go
+    const todo = recipes.filter((r) => recipeLang(r) !== lang && !textFor(r, lang) && !tried.has(key(r)))
     if (!todo.length) return
     running = true
     ;(async () => {
       for (const r of todo) {
         if (useStore.getState().lang !== lang) break
-        tried.add(`${r.id}:${lang}`)
+        tried.add(key(r))
         const { data, error } = await translateRecipe({ title: r.title, ingredients: r.ingredients.map((i) => i.name), steps: r.steps, equipment: r.equipment }, lang)
         if (!data) { if (error === 'not_set_up' || error === 'daily_limit' || error === 'signed_out' || error === 'offline') break; continue }
         const fresh = useStore.getState().recipes.find((x) => x.id === r.id)
