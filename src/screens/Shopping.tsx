@@ -66,9 +66,11 @@ export default function Shopping() {
   const logs = useStore((s) => s.logs)
   const made = useMemo(() => madeMeals(plan, logs), [plan, logs])
   const comingUp = useMemo(() => plan.filter((p) => p.date >= now && p.date <= until && !made.has(p.id)), [plan, made, now]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Meals from the last week she didn't get to: she can add them back to the list.
+  // Meals from the last week she didn't get to: she could add them back to the list.
+  // Hidden for now (Oliwia, 30 Nov: confusing); the "Still to make" idea is being redesigned.
+  const STILL_TO_MAKE = false
   const missed = useMemo(() => plan.filter((p) => !p.leftoverOf && p.date < now && p.date >= addDays(now, -7) && !made.has(p.id)).sort((a, b) => a.date.localeCompare(b.date)), [plan, made, now]) // eslint-disable-line react-hooks/exhaustive-deps
-  const alsoFor = (shopping.alsoFor ?? []).filter((id) => missed.some((p) => p.id === id))
+  const alsoFor = STILL_TO_MAKE ? (shopping.alsoFor ?? []).filter((id) => missed.some((p) => p.id === id)) : []
   const weekPlan = useMemo(() => [...comingUp, ...missed.filter((p) => alsoFor.includes(p.id))], [comingUp, missed, alsoFor.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   const family = useFamilyLists(now, until)
   const [skip, setSkip] = useState<Record<string, boolean>>({})
@@ -268,7 +270,7 @@ export default function Shopping() {
           {hint === 'listHintNoPlan' && <button className="btn secondary small" style={{ alignSelf: 'flex-start' }} onClick={() => nav('/plan')}>{t('planMeals')}</button>}
         </div>
       )}
-      {!shoppingNow && missed.length > 0 && (
+      {STILL_TO_MAKE && !shoppingNow && missed.length > 0 && (
         <section className="stack" style={{ gap: 8, background: 'var(--butter-soft)', borderRadius: 24, padding: 16 }}>
           <h2 className="heading" style={{ fontSize: 17 }}>{t('stillToMake')}</h2>
           <span className="small" style={{ marginTop: -4 }}>{t('stillToMakeHint')}</span>
