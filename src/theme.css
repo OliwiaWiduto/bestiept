@@ -587,7 +587,7 @@ input[type=number] { -moz-appearance: textfield; }
 }
 
 /* Shopping list: one screen, tabs for each day */
-.shop-tabs { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--pad, 24px)); padding: 2px var(--pad, 24px); scrollbar-width: none; }
+.shop-tabs { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--pad, 24px)); width: calc(100% + 2 * var(--pad, 24px)); max-width: none; box-sizing: border-box; flex-shrink: 0; padding: 2px var(--pad, 24px); scrollbar-width: none; }
 .shop-tabs::-webkit-scrollbar { display: none; }
 .shop-tab { flex-shrink: 0; height: 40px; padding: 0 16px; border-radius: var(--radius-pill); background: var(--surface); color: var(--green); border: 1.5px solid var(--line); font: inherit; font-size: 14px; font-weight: 600; }
 .shop-tab[aria-selected='true'] { background: var(--green); border-color: var(--green); color: var(--on-green); }

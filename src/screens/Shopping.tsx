@@ -90,7 +90,7 @@ export default function Shopping() {
   // Something she's out of becomes one of her own items, so don't also show it as "probably got it".
   const ownNames = new Set(shopping.extras.flatMap((e) => [e.name, ...Object.values(e.tr ?? {})].map((n) => (n ?? '').trim().toLowerCase())))
   const notOwn = (l: ShoppingLine) => !ownNames.has(cap(plBasic(l.name)).toLowerCase()) && !ownNames.has(l.name.trim().toLowerCase())
-  const probably = (isDay ? byDay.get(current)?.probably ?? [] : guessed).filter(notOwn)
+  const probably = guessed.filter(notOwn) // only asked on the All tab (Oliwia, 30 Nov)
 
   // Ticks: a whole line (week:key), or one day's part of it (week:key@date) when ticked in a day's tab.
   // A tick from last week still counts for 6 days after she bought it, so Sunday's shop is still ticked on Monday.
@@ -332,7 +332,7 @@ export default function Shopping() {
       )}
 
       {(current === 'all' || current === 'added') && addBox}
-      {current !== 'added' && unasked.length > 0 && haveCard}
+      {current === 'all' && unasked.length > 0 && haveCard}
 
       {current === 'added' ? (
         openExtras.length === 0 ? <p className="muted" style={{ margin: 0 }}>{t('addedEmpty')}</p> : (
@@ -377,7 +377,7 @@ export default function Shopping() {
         </>
       )}
 
-      {current !== 'added' && unasked.length === 0 && haveCard}
+      {current === 'all' && unasked.length === 0 && haveCard}
 
       <Sheet open={basketOpen} onClose={() => setBasketOpen(false)} title={t('basketTitle')}>
         {basket.length === 0 ? <p className="muted" style={{ margin: 0 }}>{t('basketEmpty')}</p> : (
