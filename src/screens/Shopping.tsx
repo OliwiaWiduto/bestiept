@@ -166,7 +166,7 @@ export default function Shopping() {
     const partly = parts.length > 0 && left.length < parts.length
     const rest = partly ? sum(left.map((p) => p.line)) : l.amount
     open.push({ key: l.key, name: label(l), amount: displayAmount({ amount: rest, unit: l.unit }, t.lang), category: l.category,
-      caption: partly ? t('leftOf', { n: displayAmount({ amount: rest, unit: l.unit }, t.lang), total: displayAmount(l, t.lang) }) : undefined })
+      caption: partly && rest !== null && l.amount !== null && l.amount > rest ? t('gotAlready', { n: displayAmount({ amount: l.amount - rest, unit: l.unit }, t.lang) }) : undefined })
   }
   const extras: Item[] = shopping.extras.map((e) => ({ key: `extra:${e.id}`, name: exName(e), amount: e.amount, category: categorise(e.tr?.en ?? e.name), extra: true, caption: whoAdded(e) }))
   for (const e of extras) if (isTicked(e.key)) basket.push({ id: e.key, key: e.key, name: cap(e.name), amount: e.amount })
