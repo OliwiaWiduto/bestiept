@@ -150,3 +150,15 @@ import { libRecipe } from '../src/lib/library'
   const collagen = guessLang({ title: 'Collagen meal', steps: ['Mix the collagen into the yogurt and top with berries.'], ingredients: ['collagen powder', 'Greek yogurt', 'berries'].map(parseIngredient) })
   if (flips.length || collagen?.lang !== 'en') { console.log('FAILED recipe language', flips, collagen); process.exit(1) } else console.log('ok recipe language')
 }
+// Two phones, one shopping list: Granny's "got it" answers and ticks survive Oliwia's phone saving its older copy.
+import { mergeList } from '../src/lib/listMerge'
+{
+  const L = (o: object) => ({ ticked: {}, extras: [], staples: ['salt'], staplesAsked: true, out: [], lastBought: {}, hidden: [], cupboardChecked: [], ...o } as any)
+  const base = L({ ticked: { 'w:milk': true } })
+  const granny = L({ ticked: { 'w:milk': true, 'w:eggs': true }, cupboardChecked: ['2026-11-30:olive oil'] })           // she answered and ticked
+  const oliwia = L({ ticked: { 'w:milk': true }, extras: [{ id: 'e1', name: 'Bin bags', amount: '' }] })                  // she added an extra
+  const m = mergeList(base, oliwia, granny)
+  const ok = m.ticked['w:eggs'] && m.cupboardChecked?.includes('2026-11-30:olive oil') && m.extras.some((e) => e.name === 'Bin bags')
+  const untick = mergeList(base, L({ ticked: {} }), granny) // Oliwia unticked milk: stays unticked, Granny's eggs stay
+  if (!ok || untick.ticked['w:milk'] || !untick.ticked['w:eggs']) { console.log('FAILED shared list merge', m, untick); process.exit(1) } else console.log('ok shared list merge')
+}

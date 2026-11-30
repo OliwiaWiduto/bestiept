@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { useStore, type SyncMeta } from '../store'
 import { uid as uid_ } from './util'
+import { mergeList, type SharedList } from './listMerge'
 import type { LogEntry, PlanItem, Recipe, ShoppingState, WeightEntry } from '../types'
 
 /**
@@ -30,7 +31,10 @@ const items = (s: Local, c: Coll): { id: string }[] =>
 
 // Planning and shopping together (household.sql): their meals join my plan and we keep one list.
 type Household = { linkId: string; partners: string[]; list: SharedList | null }
-type SharedList = Omit<ShoppingState, 'shoppingMode' | 'onlyFor'>
+// The shared list as both phones last agreed on it, to merge changes thing by thing (listMerge.ts)
+const BASE_KEY = 'bp-list-base'
+const listBase = (): SharedList | null => { try { return JSON.parse(localStorage.getItem(BASE_KEY) ?? 'null') } catch { return null } }
+const setListBase = (l: SharedList | null) => { try { localStorage.setItem(BASE_KEY, JSON.stringify(l)) } catch { /* private mode */ } }
 let household: Household | null = null
 export const inHousehold = () => !!household
 type CookState = { profile: { household?: number } | null; shopping: ShoppingState }
@@ -161,7 +165,10 @@ export async function syncNow(uid: string): Promise<void> {
       const firstTime = !snap.profile?.list
       // Edited here since the last sync: keep ours. Joining a list for the first time: add our own extras and staples to it.
       if (theirs && firstTime) household.list = { ...theirs, extras: [...theirs.extras, ...mine.extras.filter((e) => !theirs.extras.some((x) => x.name.toLowerCase() === e.name.toLowerCase()))], staples: [...new Set([...theirs.staples, ...mine.staples])] }
-      else if (!theirs || h(mine) !== snap.profile?.list) household.list = mine
+      // Changed here since the last sync: merge, so we don't wipe out what the other phone did meanwhile.
+      else if (!theirs) household.list = mine
+      else if (h(mine) !== snap.profile?.list) household.list = mergeList(listBase(), mine, theirs)
+      setListBase(household.list)
     }
     if (merged.profile?.profile || remote.profile) applyRemote(merged)
     useStore.getState().setSync({ ownerId: uid, snap: { ...snapshotOf(remote), photos: snap.photos ?? {} } })
@@ -330,6 +337,7 @@ async function pushOnce(uid: string) {
       const { error } = await supabase.from('household_lists').upsert({ link_id: household.linkId, data: list, updated_at: now })
       if (error) throw error
       snap.profile.list = lh
+      setListBase(list)
     }
   }
   const doc = profileDoc(s)
