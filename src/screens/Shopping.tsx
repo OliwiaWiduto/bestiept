@@ -75,7 +75,7 @@ export default function Shopping() {
   const partner = householdLink(useFamily((f) => f.links))
   const whoAdded = (e: ShoppingExtra) => {
     if (!partner || !e.by) return undefined
-    if (e.by === me) return t('addedByYou')
+    if (e.by === me) return undefined // never "Added by you" (Oliwia, 30 Nov)
     const p = useFamily.getState().links.find((l) => l.person.id === e.by)?.person
     return p ? t('addedBy', { name: p.name }) : undefined
   }
@@ -160,13 +160,13 @@ export default function Shopping() {
     if (parts.length && !left.length) continue
     if (isDay) {
       const mine = left.find((p) => p.d === current)
-      if (mine) open.push({ key: l.key, name: label(l), amount: displayAmount(mine.line, t.lang), category: l.category, caption: mine.line.recipes.join(', ') })
+      if (mine) open.push({ key: l.key, name: label(l), amount: displayAmount(mine.line, t.lang), category: l.category })
       continue
     }
     const partly = parts.length > 0 && left.length < parts.length
     const rest = partly ? sum(left.map((p) => p.line)) : l.amount
     open.push({ key: l.key, name: label(l), amount: displayAmount({ amount: rest, unit: l.unit }, t.lang), category: l.category,
-      caption: partly ? t('leftOf', { n: displayAmount({ amount: rest, unit: l.unit }, t.lang), total: displayAmount(l, t.lang) }) : l.recipes.join(', ') || undefined })
+      caption: partly ? t('leftOf', { n: displayAmount({ amount: rest, unit: l.unit }, t.lang), total: displayAmount(l, t.lang) }) : undefined })
   }
   const extras: Item[] = shopping.extras.map((e) => ({ key: `extra:${e.id}`, name: exName(e), amount: e.amount, category: categorise(e.tr?.en ?? e.name), extra: true, caption: whoAdded(e) }))
   for (const e of extras) if (isTicked(e.key)) basket.push({ id: e.key, key: e.key, name: cap(e.name), amount: e.amount })
