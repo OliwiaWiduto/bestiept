@@ -166,7 +166,7 @@ export default function Shopping() {
     const partly = parts.length > 0 && left.length < parts.length
     const rest = partly ? sum(left.map((p) => p.line)) : l.amount
     open.push({ key: l.key, name: label(l), amount: displayAmount({ amount: rest, unit: l.unit }, t.lang), category: l.category,
-      caption: partly && rest !== null && l.amount !== null && l.amount > rest ? t('gotAlready', { n: displayAmount({ amount: l.amount - rest, unit: l.unit }, t.lang) }) : undefined })
+      })
   }
   const extras: Item[] = shopping.extras.map((e) => ({ key: `extra:${e.id}`, name: exName(e), amount: e.amount, category: categorise(e.tr?.en ?? e.name), extra: true, caption: whoAdded(e) }))
   for (const e of extras) if (isTicked(e.key)) basket.push({ id: e.key, key: e.key, name: cap(e.name), amount: e.amount })
@@ -288,7 +288,6 @@ export default function Shopping() {
   return (
     <main className="screen">
       <div className="stack" style={{ gap: 2, paddingTop: 8 }}>
-        <button className="text-back" onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/plan'))}><Icon name="back" size={16} />{t('back')}</button>
         {current === 'all' && !nothingPlanned && <span className="small muted">{t('listCoversShort', { to: fmt(until, t.lang, { weekday: 'short', day: 'numeric', month: 'short' }) })}</span>}
         {isDay && <span className="small muted">{cap(fmt(current, t.lang, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>}
         <h1 className="display">{t('shopping')}</h1>
