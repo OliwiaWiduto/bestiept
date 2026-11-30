@@ -176,6 +176,11 @@ const en = {
   recipeOptions: 'Recipe options', delTitle: 'Delete this recipe?', delBody: 'This deletes {name} from your recipes for good, not just from your plan.', delInPlan1: 'It’s in your plan once. It would come out of there too.', delInPlanN: 'It’s in your plan {n} times. It would come out of there too.', delJustPlan: 'Just remove it from my plan', delAnyway: 'Delete recipe', delKeep: 'Keep it',
   busyBabe: 'Busy babe', busyBabeSub: 'No cooking, just heat and assemble',
   listCovers: 'Covers today to {to}.', stillToMake: 'Still want to make these?', stillToMakeHint: 'From the last few days. Tap any you still want to shop for.',
+  inBasketToast: '{name} in basket', leftOf: '{n} left of {total}', removed: 'Removed', addedN: 'Added {n} to your list',
+  haveTitle: 'Do you already have these?', haveHint: 'Tap anything you’ve run out of and we’ll add it to your list.', haveAddN: 'Add {n} to my list', haveYes: 'Yes, I’ve got these',
+  addOwnPh: 'Add your own item', listCoversShort: 'Today to {to}', tabAll: 'All', tabAdded: 'Added', dayMeals: '{day}’s meals', dayMealsToday: 'Today’s meals',
+  addedEmpty: 'Nothing added yet. Type above to add something.', editItem: 'Edit item', tickItem: 'Tick {name}', editItemN: 'Edit {name}', deleteItemN: 'Delete {name}',
+  allDone: 'All done! Everything’s in your basket.', clearPurchased: 'Clear purchased items', daySorted: '{day}’s sorted ✓',
   weight: 'Weight', logToday: 'Log today', seeTrends: 'See trends', prevDay: 'Previous day', nextDay: 'Next day', backToToday: 'Back to today',
   weightDown: 'Down {n} this week', weightUp: 'Up {n} this week', weightSame: 'Same as last week', weightNone: 'Log your first weigh-in',
 
@@ -419,6 +424,11 @@ const pl: Dict = {
   recipeOptions: 'Opcje przepisu', delTitle: 'Usunąć ten przepis?', delBody: 'To usunie {name} z Twoich przepisów na dobre, nie tylko z planu.', delInPlan1: 'Masz go raz w planie. Zniknie też stamtąd.', delInPlanN: 'Masz go w planie {n} razy. Zniknie też stamtąd.', delJustPlan: 'Usuń tylko z planu', delAnyway: 'Usuń przepis', delKeep: 'Zostaw',
   busyBabe: 'Busy babe', busyBabeSub: 'Bez gotowania: tylko podgrzej i złóż',
   listCovers: 'Od dziś do {to}.', stillToMake: 'Nadal chcesz to zrobić?', stillToMakeHint: 'Z ostatnich dni. Dotknij tych, na które chcesz zrobić zakupy.',
+  inBasketToast: '{name} w koszyku', leftOf: 'Zostało {n} z {total}', removed: 'Usunięto', addedN: 'Dodano do listy: {n}',
+  haveTitle: 'Masz już te rzeczy?', haveHint: 'Kliknij to, czego Ci brakuje, a dodamy to do listy.', haveAddN: 'Dodaj do listy ({n})', haveYes: 'Tak, mam je',
+  addOwnPh: 'Dodaj własną rzecz', listCoversShort: 'Od dziś do {to}', tabAll: 'Wszystko', tabAdded: 'Dodane', dayMeals: 'Posiłki: {day}', dayMealsToday: 'Dzisiejsze posiłki',
+  addedEmpty: 'Nic jeszcze nie dodałaś. Wpisz coś powyżej.', editItem: 'Edytuj', tickItem: 'Odhacz: {name}', editItemN: 'Edytuj: {name}', deleteItemN: 'Usuń: {name}',
+  allDone: 'Gotowe! Wszystko jest w koszyku.', clearPurchased: 'Usuń kupione rzeczy', daySorted: '{day} ogarnięty ✓',
   weight: 'Waga', logToday: 'Zapisz dziś', seeTrends: 'Zobacz trendy', prevDay: 'Poprzedni dzień', nextDay: 'Następny dzień', backToToday: 'Wróć do dziś',
   weightDown: 'Mniej o {n} w tym tygodniu', weightUp: 'Więcej o {n} w tym tygodniu', weightSame: 'Tak samo jak w zeszłym tygodniu', weightNone: 'Zapisz swoje pierwsze ważenie',
 

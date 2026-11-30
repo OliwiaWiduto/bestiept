@@ -87,8 +87,8 @@ export function BottomNav({ onLog, phoneHidden }: { onLog: () => void; phoneHidd
   const path = useLocation().pathname
   const profile = useStore((s) => s.profile)
   const onToday = path === '/'
-  // In shopping mode the middle button becomes the basket, so it isn't competing with logging food.
-  const basketMode = useStore((s) => path === '/shopping' && !!s.shopping.shoppingMode)
+  // On the shopping list the middle button becomes the basket, so it isn't competing with logging food.
+  const basketMode = path === '/shopping'
   const basketCount = useUI((s) => s.basketCount)
   const setBasketOpen = useUI((s) => s.setBasketOpen)
   const noLogsYet = useStore((s) => s.logs.length === 0)
@@ -115,7 +115,7 @@ export function BottomNav({ onLog, phoneHidden }: { onLog: () => void; phoneHidd
           </span>
         ) : basketMode ? (
           <button id="basket-btn" className="fab" style={{ marginTop: 0, position: 'relative' }} aria-label={t('basketTitle')} onClick={() => setBasketOpen(true)}>
-            <Icon name="bag" size={28} sw={2.25} />
+            <Icon name="bag" size={28} sw={2.25} /><span className="fab-label">{t('basketTitle')}</span>
             {basketCount > 0 && <span className="basket-count">{basketCount}</span>}
           </button>
         ) : (
