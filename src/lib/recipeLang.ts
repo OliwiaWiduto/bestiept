@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useStore } from '../store'
 import type { Lang, Recipe, RecipeText } from '../types'
-import { isSampleTitle, sampleText } from './samples'
+import { sampleText } from './samples'
 import { translateRecipe } from './ai'
 import { guessLang } from './langGuess'
 export { guessLang }
@@ -47,13 +47,7 @@ export function localise(r: Recipe, lang: Lang): Recipe {
 }
 
 /** All recipes, in the language the app is in. Use for showing, never for saving. */
-/** Friends' copies of the recipes everyone starts with (Bestie picks and the starter recipes): lists leave them out,
- *  so she doesn't get the same ones again from every friend. She still has her own. */
-// Also a friend's recipe she has her own copy of (made when she planned it in a shared plan): she sees her copy.
-export const withoutFriendsPicks = (list: Recipe[]) => {
-  const copied = new Set(list.filter((r) => !r.ownerId && r.copyOf).map((r) => r.copyOf))
-  return list.filter((r) => !(r.ownerId && (r.libId || isSampleTitle(r.title) || copied.has(r.id))))
-}
+export { withoutFriendsPicks } from './samples'
 
 export function useRecipes(): Recipe[] {
   const recipes = useStore((s) => s.recipes)

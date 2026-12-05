@@ -116,3 +116,19 @@ export function missingSamples(have: { title: string }[], lang: Lang): Recipe[] 
 /** One of the starter recipes everyone gets (in either language). */
 const SAMPLE_TITLES = new Set([...EN, ...PL].map((x) => x.title.toLowerCase()))
 export const isSampleTitle = (title: string) => SAMPLE_TITLES.has(title.trim().toLowerCase())
+
+/** Recipes to list: hers, plus her household's and friends'. A friend's copy of a starter recipe is left out (she has her own),
+ *  and so is a friend's recipe she has her own copy of. A friend's Bestie pick or Busy babe recipe shows only if she hasn't
+ *  saved that one herself (Granny couldn't find Oliwia's Busy babe recipe to log it, 5 Dec), once even if two friends have it. */
+export const withoutFriendsPicks = (list: Recipe[]) => {
+  const copied = new Set(list.filter((r) => !r.ownerId && r.copyOf).map((r) => r.copyOf))
+  const libs = new Set(list.filter((r) => !r.ownerId && r.libId).map((r) => r.libId))
+  return list.filter((r) => {
+    if (!r.ownerId) return true
+    if (copied.has(r.id) || isSampleTitle(r.title)) return false
+    if (!r.libId) return true
+    if (libs.has(r.libId)) return false
+    libs.add(r.libId)
+    return true
+  })
+}

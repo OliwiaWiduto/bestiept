@@ -162,3 +162,12 @@ import { mergeList } from '../src/lib/listMerge'
   const untick = mergeList(base, L({ ticked: {} }), granny) // Oliwia unticked milk: stays unticked, Granny's eggs stay
   if (!ok || untick.ticked['w:milk'] || !untick.ticked['w:eggs']) { console.log('FAILED shared list merge', m, untick); process.exit(1) } else console.log('ok shared list merge')
 }
+// Granny logs a meal: she can find Oliwia's Busy babe recipe, but not a second copy of one she saved herself (5 Dec).
+import { withoutFriendsPicks } from '../src/lib/samples'
+{
+  const R = (o: object) => ({ id: Math.random().toString(), title: 'x', ingredients: [], steps: [], equipment: [], ...o } as any)
+  const list = [R({ id: 'mine', libId: 'oats' }), R({ id: 'o1', libId: 'wrap', ownerId: 'oli' }), R({ id: 'c1', libId: 'wrap', ownerId: 'cousin' }),
+    R({ id: 'o2', libId: 'oats', ownerId: 'oli' }), R({ id: 'o3', title: 'Collagen meal', ownerId: 'oli' })]
+  const got = withoutFriendsPicks(list).map((r) => r.id).join()
+  if (got !== 'mine,o1,o3') { console.log('FAILED shared recipes to log', got); process.exit(1) } else console.log('ok shared recipes to log')
+}
