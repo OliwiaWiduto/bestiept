@@ -20,6 +20,10 @@ const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boo
 
 type Open = { kind: 'ing'; id: string | null } | { kind: 'step'; index: number | null } | { kind: 'details' } | { kind: 'equip' } | { kind: 'nutrition' } | null
 
+/** Nutrition per serving times f: calories to the nearest one, the rest to 0.1 g. */
+const scaleMacros = (m: Macros, f: number) =>
+  Object.fromEntries(Object.entries(m).map(([k, v]) => [k, k === 'kcal' ? Math.round((v as number) * f) : Math.round((v as number) * f * 10) / 10])) as unknown as Macros
+
 export default function RecipeEdit() {
   const t = useT()
   const nav = useNavigate()
@@ -69,7 +73,8 @@ export default function RecipeEdit() {
     setIngs(imported); setSteps(r.steps); setEquip(r.equipment)
     const names = imported.map((i) => i.name.trim())
     setStepIngs(r.stepIngredients ? Object.fromEntries(r.steps.map((s, n) => [s.trim(), (r.stepIngredients![n] ?? []).map((x) => names[x]).filter(Boolean)])) : undefined)
-    setNutrition({ kcal: Math.round(r.nutrition.kcal), protein: Math.round(r.nutrition.protein), carbs: Math.round(r.nutrition.carbs), fat: Math.round(r.nutrition.fat), fibre: Math.round(r.nutrition.fibre), sugar: Math.round(r.nutrition.sugar) })
+    // Per serving of what the recipe says it makes; if she said it serves a different number, share it out again.
+    setNutrition(scaleMacros(r.nutrition, serves && r.servings ? r.servings / serves : 1))
     setLink(''); setShots([]); setTyped(false)
     setStage('review')
     window.scrollTo(0, 0)
@@ -106,7 +111,7 @@ export default function RecipeEdit() {
   const changeServings = (n: number) => {
     if (n > 0 && servings > 0 && nutrition.kcal) {
       const f = servings / n
-      setNutrition(Object.fromEntries(Object.entries(nutrition).map(([k, v]) => [k, Math.round((v as number) * f * 10) / 10])) as unknown as Macros)
+      setNutrition(scaleMacros(nutrition, f))
     }
     setServings(n)
   }

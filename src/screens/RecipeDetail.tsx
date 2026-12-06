@@ -124,7 +124,7 @@ export default function RecipeDetail() {
 
       <section className="card stack" style={{ gap: 16 }}>
         <div className="row" style={{ alignItems: 'baseline', gap: 8 }}>
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: 44, lineHeight: '44px', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--green)' }}>{r.nutrition.kcal}</span>
+          <span style={{ fontFamily: 'var(--font-display)', fontSize: 44, lineHeight: '44px', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--green)' }}>{Math.round(r.nutrition.kcal)}</span>
           <span className="label muted" style={{ fontWeight: 500 }}>{t('perServing')}</span>
         </div>
         <MacroGrid m={{ protein: r.nutrition.protein, carbs: r.nutrition.carbs, fat: r.nutrition.fat, fibre: r.nutrition.fibre }} />
