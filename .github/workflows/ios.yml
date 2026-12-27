@@ -35,11 +35,14 @@ jobs:
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/App.app
           xcrun simctl launch --console-pty "$ID" com.bestiept.app > shots/console.txt 2>&1 &
-          sleep 1.5; xcrun simctl io "$ID" screenshot shots/1-launch.png
-          sleep 25; xcrun simctl io "$ID" screenshot shots/2-signin.png
-          xcrun simctl terminate "$ID" com.bestiept.app
+          snap() { for n in 1 2 3 4 5; do xcrun simctl io "$ID" screenshot "$PWD/shots/$1.png" && return 0; sleep 4; done; echo "no screenshot $1"; }
+          sleep 30; snap 1-signin
+          xcrun simctl terminate "$ID" com.bestiept.app || true
           xcrun simctl launch "$ID" com.bestiept.app -AppleLanguages "(pl)" -AppleLocale pl_PL
-          sleep 15; xcrun simctl io "$ID" screenshot shots/3-polish.png
+          sleep 20; snap 2-polish
+          xcrun simctl terminate "$ID" com.bestiept.app || true
+          sleep 3; snap 3-home-screen
+          ls -la shots; grep -iE "error|fail" shots/console.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
