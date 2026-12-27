@@ -31,7 +31,7 @@ jobs:
       - name: Open it in the simulator
         run: |
           mkdir -p shots
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'SE' not in x['name']]; print(c[-1]['udid']); print(c[-1]['name'],file=sys.stderr)")
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,re,sys; d=json.load(sys.stdin)['devices']; c=[x for k in sorted(d) if 'iOS' in k for x in d[k] if re.fullmatch(r'iPhone \d+ Pro',x['name'])]; print(c[-1]['udid']); print(c[-1]['name'],file=sys.stderr)")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/App.app
           xcrun simctl launch --console-pty "$ID" com.bestiept.app > shots/console.txt 2>&1 &
