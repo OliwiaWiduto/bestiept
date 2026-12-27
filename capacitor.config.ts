@@ -8,7 +8,7 @@ const config: CapacitorConfig = {
   backgroundColor: '#FFF8F3',
   ios: { contentInset: 'never' },
   plugins: {
-    SplashScreen: { launchAutoHide: false, backgroundColor: '#F6DFD2', showSpinner: false },
+    SplashScreen: { launchAutoHide: false, backgroundColor: '#313616', showSpinner: false },
     PushNotifications: { presentationOptions: ['banner', 'list', 'sound'] },
   },
 }
