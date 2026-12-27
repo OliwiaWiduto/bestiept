@@ -3,6 +3,7 @@ import { useT } from '../i18n'
 import type { FoodItem, Macros } from '../types'
 import { useFoodSearch } from '../lib/foodSearch'
 import { lookupBarcode } from '../lib/barcode'
+import { isNative } from '../lib/native'
 import { scanMeal, scanMealText, type ScannedItem } from '../lib/ai'
 import { checkAgainstFoodData } from '../lib/matchFood'
 import { toNum, uid } from '../lib/util'
@@ -47,7 +48,7 @@ export function AddItemSheet({ open, onClose, onAdd }: { open: boolean; onClose:
     onAdd([{ id: uid(), name: f.name, amount: Math.round(f.portion), unit: 'g', per: f.per, src: 'uk' }])
     setMode('menu')
   }, [t, onAdd])
-  const onFail = useCallback(() => toast(t('cameraNo')), [t])
+  const onFail = useCallback(() => toast(t(isNative() ? 'cameraNoApp' : 'cameraNo')), [t])
 
   const tile = (icon: IconName, label: string, onClick: () => void) => (
     <button key={label} className="log-tile" aria-label={label} title={label} onClick={onClick}><Icon name={icon} size={24} sw={1.75} /></button>

@@ -1,5 +1,6 @@
 // Sends whatever reminders are due. Called every half hour by the schedule in supabase/push.sql (not by the app).
-// Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are built in.
+// Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET. For the iPhone app also APNS_KEY (the whole .p8 file), APNS_KEY_ID
+// and APNS_TEAM_ID; without those the website's reminders still go out. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are built in.
 // Everything that can go wrong at setup is loaded inside the request, so a mistake is reported back instead of crashing.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import type { Kind, Person, WeekStats } from './rules.ts'
@@ -17,6 +18,50 @@ async function setup(): Promise<string | null> {
   try { webpush.setVapidDetails('mailto:hello@bestiept.app', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY')) } catch (e) { return `VAPID keys look wrong (check for spaces or a swapped public/private key): ${(e as Error).message}` }
   return null
 }
+
+// ---- Sending: web push for the website, Apple for the iPhone app (endpoint "apns:<device token>") ----
+type Sendable = { endpoint: string; keys: { p256dh: string; auth: string } }
+type Msg = { title: string; body: string; url: string; tag: string }
+const APP_ID = 'com.bestiept.app'
+const b64url = (v: string | ArrayBuffer) => btoa(typeof v === 'string' ? v : String.fromCharCode(...new Uint8Array(v))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+let pass = { token: '', at: 0 }
+/** Apple's proof that it's us: a token signed with the .p8 key, good for an hour. */
+async function applePass(): Promise<string> {
+  if (pass.token && Date.now() - pass.at < 40 * 60_000) return pass.token
+  const missing = ['APNS_KEY', 'APNS_KEY_ID', 'APNS_TEAM_ID'].filter((k) => !env(k))
+  if (missing.length) throw new Error(`Missing secret(s) for the iPhone app: ${missing.join(', ')}`)
+  const pem = env('APNS_KEY').replace(/-----[^-]+-----/g, '').replace(/\\n|\s/g, '')
+  const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), (c) => c.charCodeAt(0)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'])
+  const head = `${b64url(JSON.stringify({ alg: 'ES256', kid: env('APNS_KEY_ID') }))}.${b64url(JSON.stringify({ iss: env('APNS_TEAM_ID'), iat: Math.floor(Date.now() / 1000) }))}`
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(head))
+  pass = { token: `${head}.${b64url(sig)}`, at: Date.now() }
+  return pass.token
+}
+async function sendApple(token: string, m: Msg) {
+  const jwt = await applePass()
+  let status = 0, reason = ''
+  // App Store and TestFlight phones first; a phone running the app straight from Xcode uses Apple's test server.
+  for (const host of ['api.push.apple.com', 'api.sandbox.push.apple.com']) {
+    const res = await fetch(`https://${host}/3/device/${token}`, {
+      method: 'POST',
+      headers: { authorization: `bearer ${jwt}`, 'apns-topic': APP_ID, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 3 * 3600), 'apns-collapse-id': m.tag.slice(0, 64) },
+      body: JSON.stringify({ aps: { alert: { title: m.title, body: m.body }, sound: 'default' }, url: m.url }),
+    })
+    status = res.status
+    reason = ((await res.json().catch(() => ({}))) as { reason?: string }).reason ?? ''
+    if (res.ok) return
+    if (reason !== 'BadDeviceToken') break
+  }
+  // 410 = the app was deleted from that phone (the caller removes the row).
+  throw Object.assign(new Error(reason || `Apple said ${status}`), { statusCode: reason === 'BadDeviceToken' || reason === 'Unregistered' ? 410 : status })
+}
+const send = async (s: Sendable, m: Msg) => {
+  if (s.endpoint.startsWith('apns:')) await sendApple(s.endpoint.slice(5), m)
+  else await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag }), { TTL: 3 * 3600 })
+}
+/** Someone with the iPhone app who still has the old home-screen one would get everything twice: the app wins. */
+const noDoubles = <T extends { endpoint: string }>(subs: T[]) =>
+  subs.some((s) => s.endpoint.startsWith('apns:')) ? subs.filter((s) => !s.endpoint.includes('web.push.apple.com')) : subs
 
 type Sub = { endpoint: string; user_id: string; keys: { p256dh: string; auth: string }; tz: string; lang: string }
 
@@ -94,7 +139,7 @@ Deno.serve(async (req) => {
     // Names only (never values) of the built-in settings, to spot a missing admin key.
     const keys = Object.keys(Deno.env.toObject()).filter((k) => k.startsWith('SUPABASE')).sort()
     if (!userId) return Response.json({ error: 'No account with that email', accountsSeen: seen, phonesWithReminders: (subs ?? []).length, problem, keys }, { status: 404 })
-    const fresh = (subs ?? []).filter((s) => s.user_id === userId)
+    const fresh = noDoubles((subs ?? []).filter((s) => s.user_id === userId))
     // { "sample": "week" | "shop" | "plan" | "dinnerTonight" | "lunch" | "dinnerLog" | "comeback" }: one of the real reminders, worded
     // exactly as the rules word it (her real meals where it uses them), at a pretend time when it would be due.
     const sampleOf = async (lang: 'en' | 'pl') => {
@@ -122,7 +167,7 @@ Deno.serve(async (req) => {
       const lang = (s.lang === 'pl' ? 'pl' : 'en') as 'en' | 'pl'
       const m = body.sample ? await sampleOf(lang) : { title: lang === 'pl' ? 'Przypomnienia działają!' : 'Reminders are working!', body: lang === 'pl' ? 'Tak będą wyglądać Twoje przypomnienia.' : 'This is what your reminders will look like.', url: '/', tag: 'test' }
       if (!m) return 'unknown sample'
-      return webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag }))
+      return send(s as Sendable, m as Msg)
         .then(() => `sent: ${m.title} / ${m.body}`, (e: { statusCode?: number; message?: string }) => `failed ${e.statusCode ?? ''} ${e.message ?? ''}`)
     }))
     return Response.json({ phones: fresh.length, results })
@@ -156,7 +201,7 @@ Deno.serve(async (req) => {
 
   let sentCount = 0
   for (const user of people) {
-    const mySubs = (subs as Sub[]).filter((s) => s.user_id === user)
+    const mySubs = noDoubles((subs as Sub[]).filter((s) => s.user_id === user))
     const tz = mySubs[0].tz
     const { today, hhmm, dow } = localNow(tz)
     const profile = (profiles.data ?? []).find((p) => p.id === user)?.data ?? {}
@@ -191,7 +236,7 @@ Deno.serve(async (req) => {
       if (dup) continue
       for (const s of mySubs) {
         try {
-          await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag }), { TTL: 3 * 3600 })
+          await send(s, m)
           sentCount++
         } catch (e) {
           const code = (e as { statusCode?: number }).statusCode

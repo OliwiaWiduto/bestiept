@@ -3,13 +3,11 @@ import { useLocation } from 'react-router-dom'
 import { useStore } from '../store'
 import { useT } from '../i18n'
 import { Icon } from './ui'
-import { openInBrowserUrl } from '../lib/install'
+import { isInstalled, openInBrowserUrl } from '../lib/install'
 
 type InstallEvent = Event & { prompt: () => Promise<void> }
 const SHOW_AGAIN_AFTER = 3 * 24 * 60 * 60 * 1000
 
-const isInstalled = () =>
-  window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const isInApp = () => /instagram|fban|fbav|fb_iab|tiktok|bytedance|musical_ly|snapchat|line\/|pinterest|twitter|linkedinapp|gsa\//i.test(navigator.userAgent)
 const isIosOtherBrowser = () => /crios|fxios|edgios|opios/i.test(navigator.userAgent)

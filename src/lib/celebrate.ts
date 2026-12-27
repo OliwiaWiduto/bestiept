@@ -2,6 +2,7 @@
  * The little rewards when food is logged: a "just logged" flag (so only her own logging celebrates,
  * not a sync from another phone) and the sounds, made in the browser with Web Audio (no audio files).
  */
+import { vibrate } from './native'
 
 let pending = false
 /** Called by the store whenever she saves a meal. Today picks it up the next time its numbers go up. */
@@ -64,5 +65,5 @@ export function playSound(kind: SoundKind) {
 }
 
 export function buzz(kind: SoundKind) {
-  try { navigator.vibrate?.(kind === 'goal' ? [12, 60, 18] : 12) } catch { /* no vibration */ }
+  vibrate(kind === 'goal' ? 'goal' : 'tap', kind === 'goal' ? [12, 60, 18] : 12)
 }

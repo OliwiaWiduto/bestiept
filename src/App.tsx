@@ -1,5 +1,7 @@
 import { useRecipeTranslator } from './lib/recipeLang'
-import { refreshReminders } from './lib/push'
+import { onNativeReminderTap, refreshReminders } from './lib/push'
+import { appReady, isNative } from './lib/native'
+import { AiConsentSheet } from './components/AiConsent'
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
@@ -52,6 +54,7 @@ export default function App() {
     }
     const onMsg = (e: MessageEvent) => { if (e.data?.type === 'bp-open') { caches.open('bp-open').then((c) => c.delete('/__open')).catch(() => {}); open(e.data.path) } }
     const onVisible = () => { if (document.visibilityState === 'visible') pending() }
+    if (isNative()) return onNativeReminderTap(open)
     pending()
     navigator.serviceWorker?.addEventListener('message', onMsg)
     document.addEventListener('visibilitychange', onVisible)
@@ -99,6 +102,8 @@ export default function App() {
     if (synced && synced === uid && familyLoaded && profile?.name) ensureUsername(profile.name, profile.avatar).catch(() => {})
   }, [synced, uid, familyLoaded, profile?.name, profile?.avatar])
 
+  useEffect(() => { if (hydrated && session !== undefined) appReady() }, [hydrated, session])
+
   if (!hydrated || session === undefined) return null
   if (recovery && session) return <Auth recovery onDone={() => setRecovery(false)} />
   if (!session) return <><Auth /><InstallNudge onAuth /><ToastHost /></>
@@ -130,6 +135,7 @@ export default function App() {
       {!FULL_SCREENS.some((p) => pathname.startsWith(p)) && <BottomNav onLog={() => openLog()} phoneHidden={!NAV_SCREENS.includes(pathname)} />}
       <InstallNudge />
       <LogFoodSheet />
+      <AiConsentSheet />
       <ToastHost />
     </>
   )

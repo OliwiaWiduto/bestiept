@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '../i18n'
+import { vibrate } from '../lib/native'
 
 type Detector = { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]> }
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e']
@@ -54,7 +55,7 @@ export function BarcodeScanner({ onCode, onFail }: { onCode: (code: string) => v
             const code = found.find((f) => /^\d{8,14}$/.test(f.rawValue))?.rawValue
             if (code && !done.current) {
               done.current = true
-              navigator.vibrate?.(60)
+              vibrate('tap', 60)
               onCode(code)
               return
             }

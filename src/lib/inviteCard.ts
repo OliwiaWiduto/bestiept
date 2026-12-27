@@ -2,6 +2,7 @@
  * The "Be my bestie?" invite card, drawn as a PNG so it can go through the phone's share sheet
  * (Messenger, WhatsApp, Copy…). Layout matches the pink card on the design canvas.
  */
+import { isNative, shareImageNative } from './native'
 import { AVATARS } from '../components/ui'
 
 type T = (key: any, vars?: Record<string, string | number>) => string
@@ -220,6 +221,7 @@ export async function makeInviteCard(opts: { name: string; username: string; ava
  * Where sharing images isn't supported (most desktop browsers), the card downloads instead.
  */
 export async function shareInviteCard(file: File, text: string): Promise<'shared' | 'cancelled' | 'downloaded'> {
+  if (isNative()) return shareImageNative(file, text)
   const data: ShareData = { files: [file], text }
   if (navigator.canShare?.(data)) {
     try {

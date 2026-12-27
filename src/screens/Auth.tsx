@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n'
+import { webOrigin } from '../lib/native'
 
 type Mode = 'signUp' | 'signIn' | 'forgot' | 'newPassword'
 
@@ -17,7 +18,7 @@ export default function Auth({ recovery = false, onDone }: { recovery?: boolean;
     setBusy(true); setMsg(null)
     try {
       if (mode === 'signUp') {
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin } })
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: webOrigin() } })
         if (error) throw error
         if (data.user && data.user.identities?.length === 0) { setMode('signIn'); setPassword(''); setMsg({ kind: 'info', text: t('accountExists') }) }
         else if (!data.session) setMsg({ kind: 'info', text: t('checkEmail') })
@@ -25,7 +26,7 @@ export default function Auth({ recovery = false, onDone }: { recovery?: boolean;
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (error) throw error
       } else if (mode === 'forgot') {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: webOrigin() })
         if (error) throw error
         setMsg({ kind: 'info', text: t('resetSent') })
       } else {

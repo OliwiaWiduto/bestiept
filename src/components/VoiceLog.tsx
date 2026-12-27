@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '../i18n'
+import { isNative } from '../lib/native'
 import { Icon } from './ui'
 
 type Rec = { start: () => void; stop: () => void; abort: () => void; continuous: boolean; interimResults: boolean; lang: string; onresult: ((e: any) => void) | null; onerror: ((e: any) => void) | null; onend: (() => void) | null }
@@ -68,7 +69,7 @@ export function VoiceLog({ onClose, onDone, typing = false }: { onClose: () => v
       <h1 className="display" style={{ margin: 0, fontSize: 22, lineHeight: '28px' }}>{listening ? t('voiceListening') : t('voicePrompt')}</h1>
       <textarea className="voice-text" autoFocus={typing} aria-label={t('voicePrompt')} placeholder={t('voicePh')} value={shown} readOnly={busy}
         onChange={(e) => { setText(e.target.value); setLive('') }} />
-      {blocked && !typing && <p className="soft" style={{ margin: 0 }}>{t(denied ? 'voiceDenied' : 'voiceNoMic')}</p>}
+      {blocked && !typing && <p className="soft" style={{ margin: 0 }}>{t(denied ? isNative() ? 'voiceDeniedApp' : 'voiceDenied' : 'voiceNoMic')}</p>}
       {typing && <p className="soft" style={{ margin: 0 }}>{t('typeHint')}</p>}
       {!blocked && !listening && !text && <p className="soft" style={{ margin: 0, textAlign: 'center' }}>{t('voiceTap')}</p>}
       {!blocked && (

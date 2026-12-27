@@ -9,7 +9,7 @@ import { COMMON } from './commonFoods'
 import { ingredientGrams } from './grams'
 export { ingredientGrams }
 import { prefetchFoods, rememberFood, savedFood } from './foodDb'
-import { scanMealText } from './ai'
+import { estimateIngredients } from './ai'
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l')
 const FILLER = new Set(['raw', 'fresh', 'freshly', 'large', 'small', 'medium', 'big', 'ripe', 'whole', 'extra', 'virgin', 'finely', 'roughly', 'thinly', 'chopped', 'grated', 'sliced', 'diced', 'crushed', 'minced', 'peeled', 'halved', 'of', 'a', 'an', 'the', 'and', 'with', 'some', 'little', 'bit', 'handful', 'pinch', 'good', 'quality', 'to', 'taste', 'optional', 'heaped', 'level'])
@@ -155,7 +155,7 @@ export async function recipeNutrition(ings: Ingredient[], servings: number, lang
   let estimated = 0
   if (missing.length) {
     const list = missing.map((i) => [i.amount !== null ? `${i.amount}${i.unit ? ' ' + i.unit : ''}` : '', i.name].filter(Boolean).join(' ')).join('\n')
-    const { data } = await scanMealText(`These are ingredients for a whole recipe (not one portion). Use exactly these amounts:\n${list}`, lang)
+    const { data } = await estimateIngredients(`These are ingredients for a whole recipe (not one portion). Use exactly these amounts:\n${list}`, lang)
     const got = data?.meal.items ?? []
     got.forEach((it, k) => {
       add(it.per100, it.grams)

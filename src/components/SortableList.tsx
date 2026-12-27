@@ -1,3 +1,4 @@
+import { vibrate } from '../lib/native'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 /**
@@ -57,7 +58,7 @@ export function SortableList<T>({ items, keyOf, render, onMove, handleLabel }: {
   // Touch: hold still on the handle for a moment to pick the row up; moving first means you're scrolling.
   const touchStart = (i: number) => (e: React.TouchEvent) => {
     const y = e.touches[0].clientY
-    const timer = window.setTimeout(() => { hold.current = null; navigator.vibrate?.(10); begin(i, y) }, 220)
+    const timer = window.setTimeout(() => { hold.current = null; vibrate('tap', 10); begin(i, y) }, 220)
     hold.current = { timer, y }
   }
   const touchMove = (e: React.TouchEvent) => {

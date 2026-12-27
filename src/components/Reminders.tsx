@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
 import { useT } from '../i18n'
+import { isNative } from '../lib/native'
 import { Icon, toast } from './ui'
-import { needsInstallForPush, pushPermission, pushSupported, remindersOn, turnOffReminders, turnOnReminders } from '../lib/push'
+import { nativeAsked, needsInstallForPush, setNativeAsked, pushPermission, pushSupported, remindersOn, turnOffReminders, turnOnReminders } from '../lib/push'
 
 /** On Today, once: offer reminders (plan, shop, log). "Not now" hides it for good; Settings can still turn them on. */
 export function RemindersCard() {
   const t = useT()
   const { profile, updateProfile } = useStore()
   const [busy, setBusy] = useState(false)
-  if (!profile || profile.remindersAsked || !pushSupported() || needsInstallForPush() || pushPermission() !== 'default') return null
-  const done = () => updateProfile({ ...profile, remindersAsked: true }, false)
+  if (!profile || (isNative() ? nativeAsked() : profile.remindersAsked || !pushSupported() || needsInstallForPush() || pushPermission() !== 'default')) return null
+  const done = () => { setNativeAsked(); updateProfile({ ...profile, remindersAsked: true }, false) }
   return (
     <section className="card stack" style={{ gap: 12 }}>
       <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>

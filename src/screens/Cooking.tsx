@@ -4,6 +4,7 @@ import { useStore } from '../store'
 import type { Ingredient, Recipe } from '../types'
 import { useRecipes } from '../lib/recipeLang'
 import { useT } from '../i18n'
+import { isNative, stayAwake, vibrate } from '../lib/native'
 import { stepIngredients } from '../lib/stepIngredients'
 import { ingredientText, shortName, splitName, uid } from '../lib/util'
 import { equipmentIcon } from '../lib/equipment'
@@ -32,7 +33,7 @@ function beep() {
       g.gain.setValueAtTime(0.25, ctx.currentTime + t0); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t0 + 0.3)
       o.start(ctx.currentTime + t0); o.stop(ctx.currentTime + t0 + 0.3)
     })
-    navigator.vibrate?.([300, 150, 300])
+    vibrate('alarm', [300, 150, 300])
   } catch { /* sound not available */ }
 }
 
@@ -64,14 +65,7 @@ export default function Cooking() {
   moves.current = { forward, back }
 
   // Keep the screen awake while cooking.
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null
-    const req = async () => { try { lock = await navigator.wakeLock?.request('screen') } catch { /* not supported */ } }
-    req()
-    const vis = () => document.visibilityState === 'visible' && req()
-    document.addEventListener('visibilitychange', vis)
-    return () => { document.removeEventListener('visibilitychange', vis); lock?.release().catch(() => {}) }
-  }, [])
+  useEffect(() => stayAwake(), [])
 
   // Timers tick.
   useEffect(() => {
@@ -98,7 +92,7 @@ export default function Cooking() {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera')
       setCam(await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 160 }, height: { ideal: 120 } }, audio: false }))
       seeTip('wave')
-    } catch { toast(t('cameraNo')) }
+    } catch { toast(t(isNative() ? 'cameraNoApp' : 'cameraNo')) }
     setCamBusy(false)
   }
   const camRef = useRef<MediaStream | null>(null)

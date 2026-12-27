@@ -606,3 +606,11 @@ input[type=number] { -moz-appearance: textfield; }
 .day-meals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .day-meal { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 20px; background: var(--surface); border: none; color: var(--ink); font: inherit; min-width: 0; }
 .day-meal-title { font-size: 14px; line-height: 18px; font-weight: 700; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* iPhone app (html.native, see src/lib/native.ts): the page runs under the clock, so once it scrolls a strip in the page's colour sits behind it. */
+.native body::after { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); z-index: 15; pointer-events: none; background: var(--surface); opacity: 0; transition: opacity 150ms; }
+.native.scrolled body::after { opacity: 1; }
+.native:has(.cooking) body::after { background: var(--green); }
+.native { -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+/* The AI question can come up over the full-screen voice page. */
+.over-all { position: relative; z-index: 400; }

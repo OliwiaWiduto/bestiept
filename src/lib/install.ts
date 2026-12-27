@@ -1,3 +1,5 @@
+import { isNative } from './native'
+
 // Works out where the app is open so we can say how to put it on the home screen.
 type InstallEvent = Event & { prompt: () => Promise<void> }
 let deferred: InstallEvent | null = null
@@ -6,7 +8,7 @@ if (typeof window !== 'undefined') {
 }
 
 export const isInstalled = () =>
-  window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+  isNative() || window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 export const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 export const isAndroid = () => /android/i.test(navigator.userAgent)
 export const isInApp = () => /instagram|fban|fbav|fb_iab|tiktok|bytedance|musical_ly|snapchat|line\/|pinterest|twitter|linkedinapp|gsa\//i.test(navigator.userAgent)

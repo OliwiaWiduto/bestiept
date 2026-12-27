@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "Do zdjęć posiłków i przepisów, skanowania kodów kreskowych i zmiany kroku machnięciem podczas gotowania.";
+"NSMicrophoneUsageDescription" = "Żebyś mogła powiedzieć, co zjadłaś, zamiast to wpisywać.";
+"NSSpeechRecognitionUsageDescription" = "Żeby zamienić to, co mówisz, na wpis w dzienniku.";
+"NSPhotoLibraryUsageDescription" = "Żebyś mogła dodać zdjęcia posiłków i przepisów.";
+"NSPhotoLibraryAddUsageDescription" = "Żeby zapisać Twoje zaproszenia i karty tygodnia.";

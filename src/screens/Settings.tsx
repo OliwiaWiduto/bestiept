@@ -5,6 +5,9 @@ import { useStore } from '../store'
 import { useT, type TKey } from '../i18n'
 import { staplesIn } from '../lib/shopping'
 import InstallNudge from '../components/InstallNudge'
+import { AiConsentSetting } from '../components/AiConsent'
+import { DeleteAccount } from '../components/DeleteAccount'
+import { isInstalled } from '../lib/install'
 import type { Activity, Goal, Macros, Pace, Profile, Sex } from '../types'
 import { maintenance, suggestedGoalWeight, weeksToGoal } from '../lib/nutrition'
 import { formatWeight } from '../lib/units'
@@ -18,7 +21,7 @@ import { HeightField, UnitsToggle, WeightField } from '../components/BodyFields'
 
 export default function Settings() {
   const t = useT()
-  const installed = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+  const installed = isInstalled()
   const nav = useNavigate()
   const loc = useLocation()
   const [generalOpen, setGeneralOpen] = useState(false)
@@ -167,6 +170,7 @@ export default function Settings() {
       </button>
 
       <RemindersSetting />
+      <AiConsentSetting />
 
       <section className="card stack" style={{ gap: 12 }}>
         <h2 className="heading">{t('staples')}</h2>
@@ -185,6 +189,7 @@ export default function Settings() {
         <h2 className="heading">{t('account')}</h2>
         {email && <span className="small muted">{t('signedInAs', { email })}</span>}
         <button className="btn secondary" onClick={() => signOutEverywhere()}>{t('signOut')}</button>
+        <DeleteAccount />
       </section>
 
       <button className="btn ghost" style={{ color: 'var(--cherry)', alignSelf: 'center', border: 'none' }} onClick={() => { if (confirm(t('resetConfirm'))) resetAll() }}>

@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "To snap your meals and recipes, scan barcodes, and turn the page with a wave while you cook.";
+"NSMicrophoneUsageDescription" = "So you can say what you ate instead of typing it.";
+"NSSpeechRecognitionUsageDescription" = "To turn what you say into your food log.";
+"NSPhotoLibraryUsageDescription" = "To add photos of your meals and recipes.";
+"NSPhotoLibraryAddUsageDescription" = "To save your invite and weekly cards.";

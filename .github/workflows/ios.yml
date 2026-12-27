@@ -1,0 +1,50 @@
+# Builds the iPhone app on one of GitHub's Macs, opens it in the iPhone simulator and keeps the screenshots.
+name: iPhone app
+on:
+  push:
+    branches: [ios]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: ios, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build | tee build.log | grep -E "error|warning: .*App/App|BUILD" 
+      - name: Open it in the simulator
+        run: |
+          mkdir -p shots
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'SE' not in x['name']]; print(c[-1]['udid']); print(c[-1]['name'],file=sys.stderr)")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch --console-pty "$ID" com.bestiept.app > shots/console.txt 2>&1 &
+          sleep 1.5; xcrun simctl io "$ID" screenshot shots/1-launch.png
+          sleep 25; xcrun simctl io "$ID" screenshot shots/2-signin.png
+          xcrun simctl terminate "$ID" com.bestiept.app
+          xcrun simctl launch "$ID" com.bestiept.app -AppleLanguages "(pl)" -AppleLocale pl_PL
+          sleep 15; xcrun simctl io "$ID" screenshot shots/3-polish.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios
+          path: |
+            shots
+            build.log
+          if-no-files-found: ignore

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { aiAllowed } from './aiConsent'
 import type { Macros, RecipeText } from '../types'
 
 /** AI features run as Supabase Edge Functions (supabase/functions). They need ai.sql and an Anthropic API key. */
@@ -10,7 +11,7 @@ export type RecipeDraft = {
   stepIngredients?: number[][]
 }
 export type ScannedItem = { name: string; grams: number; per100: Macros; search?: string }
-export type AiError = 'not_set_up' | 'daily_limit' | 'no_recipe' | 'no_food' | 'page_unreachable' | 'offline' | 'failed' | 'signed_out'
+export type AiError = 'not_set_up' | 'daily_limit' | 'no_recipe' | 'no_food' | 'page_unreachable' | 'offline' | 'failed' | 'signed_out' | 'no_consent'
 
 async function call<T>(fn: string, body: object): Promise<{ data?: T; error?: AiError }> {
   if (!navigator.onLine) return { error: 'offline' }
@@ -27,14 +28,21 @@ async function call<T>(fn: string, body: object): Promise<{ data?: T; error?: Ai
   return { error: 'failed' }
 }
 
+/** Her own photos and words: the iPhone app asks her first (see aiConsent.ts). */
+const asked = async <T>(fn: string, body: object): Promise<{ data?: T; error?: AiError }> => ((await aiAllowed()) ? call<T>(fn, body) : { error: 'no_consent' })
+
 export const importRecipe = (input: { url?: string; image?: string; images?: string[]; text?: string }, lang: string) =>
-  call<{ recipe: RecipeDraft }>('import-recipe', { ...input, lang })
+  asked<{ recipe: RecipeDraft }>('import-recipe', { ...input, lang })
 
 export const translateRecipe = (recipe: RecipeText, lang: string) =>
   call<{ translation: RecipeText }>('import-recipe', { translate: recipe, lang })
 
 export const scanMeal = (image: string, lang: string) =>
-  call<{ meal: { name: string; items: ScannedItem[] } }>('scan-meal', { image, lang })
+  asked<{ meal: { name: string; items: ScannedItem[] } }>('scan-meal', { image, lang })
 
 export const scanMealText = (text: string, lang: string) =>
+  asked<{ meal: { name: string; items: ScannedItem[] } }>('scan-meal', { text, lang })
+
+/** A recipe's ingredient list our food data doesn't know (just food names, nothing about her). */
+export const estimateIngredients = (text: string, lang: string) =>
   call<{ meal: { name: string; items: ScannedItem[] } }>('scan-meal', { text, lang })

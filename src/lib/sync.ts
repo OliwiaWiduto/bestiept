@@ -1,3 +1,4 @@
+import { forgetNativeReminders } from './push'
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { useStore, type SyncMeta } from '../store'
@@ -377,9 +378,37 @@ export function startAutoSync(uid: string): () => void {
 export async function signOutEverywhere() {
   const s = useStore.getState()
   if (s.sync.ownerId) await push(s.sync.ownerId).catch(console.error)
+  await forgetNativeReminders().catch(() => {})
   await supabase.auth.signOut()
   useStore.getState().resetAll()
   useStore.getState().setSync({ ownerId: null, snap: {} })
+}
+
+/** Delete the account for good: her photos, then the account itself (its data goes with it, see supabase/delete-account.sql). */
+export async function deleteAccount(): Promise<boolean> {
+  try {
+    const { data } = await supabase.auth.getUser()
+    const uid = data.user?.id
+    if (!uid) return false
+    // First make sure it can be done at all, then photos (she can't reach them once the account is gone), then the account.
+    const { error: notReady } = await supabase.rpc('delete_my_account', { really: false })
+    if (notReady) throw notReady
+    const bucket = supabase.storage.from('photos')
+    for (let i = 0; i < 50; i++) {
+      const { data: files, error } = await bucket.list(uid, { limit: 100 })
+      if (error) throw error
+      if (!files?.length) break
+      const { error: e2 } = await bucket.remove(files.map((f) => `${uid}/${f.name}`))
+      if (e2) throw e2
+    }
+    const { error } = await supabase.rpc('delete_my_account', { really: true })
+    if (error) throw error
+    await forgetNativeReminders().catch(() => {})
+    await supabase.auth.signOut({ scope: 'local' })
+    useStore.getState().resetAll()
+    useStore.getState().setSync({ ownerId: null, snap: {} })
+    return true
+  } catch (e) { console.error(e); return false }
 }
 
 const signed = new Map<string, { url: string; exp: number }>()

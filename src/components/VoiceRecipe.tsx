@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '../i18n'
+import { isNative } from '../lib/native'
 import { Icon } from './ui'
 
 type Rec = { start: () => void; stop: () => void; abort: () => void; continuous: boolean; interimResults: boolean; lang: string; onresult: ((e: any) => void) | null; onerror: ((e: any) => void) | null; onend: (() => void) | null } // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -157,7 +158,7 @@ export function VoiceRecipe({ onClose, onDone }: { onClose: () => void; onDone: 
           onChange={(e) => { setLive(''); if (field) set(field, e.target.value) }} />
       )}
 
-      {field && blocked && <p className="soft" style={{ margin: 0 }}>{t(denied ? 'voiceDenied' : 'vrNoMic')}</p>}
+      {field && blocked && <p className="soft" style={{ margin: 0 }}>{t(denied ? isNative() ? 'voiceDeniedApp' : 'voiceDenied' : 'vrNoMic')}</p>}
       {field && !blocked && (
         <button className={`voice-mic${listening ? ' on' : ''}`} aria-label={listening ? t('vrPause') : t('vrListen')} aria-pressed={listening}
           onClick={() => (listening ? stop() : listen(field))}>

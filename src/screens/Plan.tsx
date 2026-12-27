@@ -1,3 +1,4 @@
+import { vibrate } from '../lib/native'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { cookingFor, setCookingFor } from '../lib/sync'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -85,7 +86,7 @@ export default function Plan() {
   const begin = (id: string, el: HTMLElement, x: number, y: number) => {
     const r = el.getBoundingClientRect()
     dragged.current = true
-    navigator.vibrate?.(10)
+    vibrate('tap', 10)
     setDrag({ id, x, y, ox: x - r.left, oy: y - r.top, w: r.width, ...hit(x, y) })
     setPlanDrag({ overBin: false })
   }
