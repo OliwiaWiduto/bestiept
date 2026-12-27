@@ -615,3 +615,6 @@ input[type=number] { -moz-appearance: textfield; }
 .native { -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
 /* The AI question can come up over the full-screen voice page. */
 .over-all { position: relative; z-index: 400; }
+.native .screen:has(.hero-photo) { padding-top: calc(env(safe-area-inset-top) + 24px) !important; }
+.native .hero-photo { height: 330px; padding-top: env(safe-area-inset-top); }
+.native .hero-photo .icon-btn { top: calc(env(safe-area-inset-top) + 6px); }
