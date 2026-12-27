@@ -63,6 +63,8 @@ export const appReady = () => { if (isNative()) SplashScreen.hide({ fadeOutDurat
 
 /** The clock and battery sit on top of our page, so they go white on dark screens (cooking, voice, recap) and dark on light ones. */
 function topIsDark(): boolean {
+  // Scrolled down an ordinary page: the clock sits on our own strip (see .native in theme.css), whatever passes underneath.
+  if (window.scrollY > 8 && document.body.style.position !== 'fixed' && !document.querySelector('.wk, .voice')) return !!document.querySelector('.cooking')
   let el: Element | null = document.elementFromPoint(24, 6)
   while (el) {
     const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number)
