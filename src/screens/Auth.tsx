@@ -51,7 +51,7 @@ export default function Auth({ recovery = false, onDone }: { recovery?: boolean;
       <div className="auth-art" aria-hidden="true">
         {AUTH_ART.map(([id, x, y, size, rot]) => <img key={id} src={`/icons/bp/bp-${id}.webp`} alt="" style={{ left: x, top: y, width: size, rotate: `${rot}deg` }} />)}
       </div>
-      <img src="/icons/cat-fruitveg.png" alt="" style={{ width: 80, height: 80 }} />
+      <img src="/pwa-192.png" alt="" style={{ width: 80, height: 80, borderRadius: 20 }} />
       <h1 className="display" style={{ fontSize: 40, lineHeight: '42px' }}>{t('authTitle')}</h1>
       <p className="muted" style={{ margin: 0 }}>{t('authSub')}</p>
 
